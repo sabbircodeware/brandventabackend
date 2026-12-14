@@ -1,0 +1,31 @@
+<?php
+
+namespace Database\Factories;
+
+use App\Models\Type;
+use Illuminate\Database\Eloquent\Factories\Factory;
+
+class PostCategoryFactory extends Factory
+{
+    public function definition(): array
+    {
+        $name = fake()->unique()->words(2, true);
+
+        return [
+            'name' => ['en' => ucwords($name), 'bn' => ucwords($name)],
+            'type_id' => Type::idFor(Type::POST),
+            'description' => ['en' => fake()->sentence(), 'bn' => fake()->sentence()],
+            'status' => 'active',
+        ];
+    }
+
+    public function published(): static
+    {
+        return $this->state(['status' => 'active']);
+    }
+
+    public function draft(): static
+    {
+        return $this->state(['status' => 'inactive']);
+    }
+}

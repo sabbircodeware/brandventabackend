@@ -1,0 +1,53 @@
+/* ── Storefront bundle: every public, indexable page ──
+   The one a crawler, a phone on a slow connection, and PageSpeed all get.
+
+   This file used to be resources/css/app.css, which meant a visitor to a
+   product page downloaded the admin panel along with it — the sidebar
+   redesign, the dashboard chart palette, the Flux overrides, and a utility
+   class for every class in ~100 admin Livewire screens. It was 414 KB, and it
+   was render-blocking, so all of it sat between the HTML and the first paint.
+
+   The split has three parts, and the first two are the ones that matter:
+
+   1. Sources. Tailwind emits a utility once per stylesheet, per source. So the
+      `@source` list — not the file's contents — is what decides whether this
+      page pays for the admin's classes. `source(none)` in base.css is what
+      makes the list authoritative; without it Tailwind's automatic project-root
+      scan quietly re-adds everything the list leaves out.
+   2. Contents. The admin's ~880 lines of panel CSS live in app.css now.
+   3. Scripts. There is no storefront JS entry at all — the admin's drag-drop,
+      Echo and date-picker libraries are not loaded here. See vite.config.js.
+
+   What this file is *for*, now that themes have their own: it is the catch-all.
+   A theme with a stylesheet at themes/{slug}/public/css/theme.css is served
+   that instead (see Themes::storefrontEntry()), so a portfolio page no longer
+   downloads the ecommerce theme's shop and checkout templates' classes. This
+   bundle is what answers for a theme that ships no stylesheet of its own — a
+   theme installed later as a zip, most of all — and it scans every theme's
+   templates so that such a theme's page is styled rather than bare. The price
+   of that guarantee is exactly the size the per-theme entries save, and it is
+   only paid by sites that have not moved their theme's CSS yet.
+
+   The sources this bundle shares with every theme's own entry live in
+   storefront-shared.css, which this imports — one declaration of the shared
+   list rather than four kept in step by hand.
+
+   Size, measured rather than estimated: this bundle lands at ~324 KB raw /
+   ~42 KB gzipped. About 20 KB gzipped of that is Tailwind and Flux proper, and
+   most of the rest is the Flux component stubs, which is the floor for a
+   Flux-based storefront — see the note by the flux sources in
+   storefront-shared.css before spending time trying to cut it further.
+
+   Livewire's own bundle is injected by Livewire, not by this file, so a
+   storefront page with no interactive component on it ships no app JS. */
+
+@import './base.css';
+@import './storefront-shared.css';
+
+@source '../../themes';
+
+/* The admin theme-settings screen renders a theme's settings.blade.php inline
+   (see Themes::hasSettings()), and that file carries picker markup no storefront
+   page ever reaches. Kept out of the storefront the same way the shared list
+   keeps the admin's own components out. */
+@source not '../../themes/*/settings.blade.php';

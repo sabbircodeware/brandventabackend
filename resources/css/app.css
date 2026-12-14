@@ -1,0 +1,1356 @@
+/* ── Admin bundle ──
+   The admin panel, the vendor and delivery panels, and the auth screens.
+
+   This file was the whole stylesheet until the storefront was given its own;
+   see resources/css/storefront.css for what that changed. The panel's own
+   rules, its design tokens and its dark-mode remapping are all here now, and
+   the parts a shopper needs are in base.css.
+
+   Unlike the storefront, the sources below are the whole of ../views. That is
+   deliberate: the admin is an internal tool where a missing utility class
+   shows up as a broken screen, and there are ~100 Livewire screens to weigh
+   against a saving nobody outside the login screen will ever see. The
+   storefront makes the opposite trade and enumerates what it needs. */
+
+@import './base.css';
+
+@source '../views';
+@source '../../themes/*/settings.blade.php';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
+@source '../../vendor/livewire/flux/stubs/**/*.blade.php';
+
+@theme {
+    /* ── Sidebar (clean white/light) ── */
+    --color-sidebar-bg: #ffffff;
+    --color-sidebar-border: rgba(226, 232, 240, 0.9);
+    --color-sidebar-text: #374151;
+    --color-sidebar-icon: #6b7280;
+    --color-sidebar-hover-bg: rgba(243, 244, 246, 0.9);
+    --color-sidebar-active-bar: var(--color-primary);
+    --color-sidebar-group-label: #6b7280;
+    --color-sidebar-search-text: #1f2937;
+    --color-sidebar-search-placeholder: #9ca3af;
+
+    /* ── Main content surface (adapts per theme) ── */
+    --color-main-from: #EEF3F9;
+    --color-main-to: #EEF3F9;
+
+    /* ── Header / cards / tables (adapt per theme) ── */
+    --color-header-bg: rgba(255, 255, 255, 0.8);
+    --color-header-border: rgba(226, 232, 240, 0.8);
+    --color-surface-bg: #ffffff;
+    --color-surface-border: rgba(226, 232, 240, 0.8);
+    --color-surface-hover-border: rgba(148, 163, 184, 0.4);
+    --color-surface-row-hover: rgba(248, 250, 252, 0.8);
+
+    /* ── Dashboard hero ── */
+    --color-hero-border: rgba(191, 219, 254, 0.85);
+    --color-hero-from: #eff6ff;
+    --color-hero-via: #ffffff;
+    --color-hero-to: #f0fdf4;
+    --color-hero-glow: rgba(96, 165, 250, 0.16);
+
+    /* ── Auth screen (adapts per theme) ── */
+    --color-auth-card-bg: rgba(255, 255, 255, 0.85);
+    --color-auth-card-border: rgba(255, 255, 255, 0.4);
+    --color-auth-glow-green: color-mix(in srgb, var(--color-secondary) 20%, transparent);
+    --color-auth-glow-blue: color-mix(in srgb, var(--color-primary) 10%, transparent);
+
+    /* Scrollbar tokens now live in base.css, which this bundle imports. They
+       used to be declared here only, and moving them is what took the
+       storefront's scrollbar styling with it when the bundles were split. */
+
+    /* ── Form controls ── */ 
+    --color-input-border: rgba(209, 213, 219, 0.96);
+
+    /* ── Admin action buttons ── */
+    --color-success: #22c55e;
+    --color-success-hover: #16a34a;
+    --color-save: #28a745;
+    --color-save-hover: #218838;
+    --color-progress-mid: #6366f1;
+    --color-progress-low: #f59e0b;
+
+    /* ── Dashboard charts (primary / secondary combination) ── */
+    --color-chart-bar-1: var(--color-primary);
+    --color-chart-bar-2: var(--color-secondary);
+    --color-chart-bar-3: color-mix(in srgb, var(--color-primary) 55%, white);
+    --color-chart-bar-4: color-mix(in srgb, var(--color-secondary) 55%, white);
+    --color-chart-published: var(--color-secondary);
+    --color-chart-draft: var(--color-primary);
+    --color-chart-tooltip-bg: #18181b;
+    --color-chart-axis-text: #a1a1aa;
+    --color-chart-grid: #e9edf3;
+    --color-chart-category-text: #71717a;
+}
+
+/* ── Dark mode ──
+   layouts/admin.blade.php toggles .dark on <html> from localStorage, and
+   re-applies it after every Livewire navigation because wire:navigate morphs
+   the element from always-light markup. The tokens below are the only thing
+   that remapping actually changes. */
+@layer theme {
+    .dark {
+        --color-accent: #3d9be0;
+        --color-accent-content: #3d9be0;
+        --color-accent-foreground: var(--color-white);
+
+        --color-main-from: #1e293b;
+        --color-main-to: #0f172a;
+
+        --color-header-bg: rgba(15, 23, 42, 0.85);
+        --color-header-border: rgba(51, 65, 85, 0.7);
+        --color-surface-bg: #1e293b;
+        --color-surface-border: rgba(51, 65, 85, 0.8);
+        --color-surface-row-hover: rgba(51, 65, 85, 0.45);
+
+        --color-auth-card-bg: rgba(15, 23, 42, 0.8);
+        --color-auth-card-border: rgba(255, 255, 255, 0.06);
+
+        --color-hero-border: rgba(51, 65, 85, 0.7);
+        --color-hero-from: #1e293b;
+        --color-hero-via: #0f172a;
+        --color-hero-to: #1e293b;
+        --color-hero-glow: rgba(59, 130, 246, 0.12);
+
+        /* Dark-only tokens (no light counterpart) */
+        --color-body-bg: #0f172a;
+        --color-text-strong: #e2e8f0;
+        --color-text-muted: #cbd5e1;
+        --color-border-muted: rgba(51, 65, 85, 0.8);
+        --color-border-strong: rgba(100, 116, 139, 0.6);
+        --color-bg-muted: rgba(51, 65, 85, 0.4);
+        --color-util-bg-white: #1f2937;
+        --color-badge-emerald-bg: rgba(16, 185, 129, 0.15);
+        --color-badge-emerald-text: #34d399;
+        --color-badge-blue-bg: rgba(59, 130, 246, 0.15);
+        --color-badge-blue-text: #60a5fa;
+        --color-badge-sky-bg: rgba(14, 165, 233, 0.15);
+        --color-badge-sky-text: #38bdf8;
+        --color-badge-indigo-text: #818cf8;
+    }
+}
+
+/* ── Admin Sidebar Redesign (Clean White Light) ── */
+
+.admin-sidebar { 
+    background: var(--color-sidebar-bg) !important;
+    border-right: 1px solid var(--color-sidebar-border) !important;
+    display: flex; 
+    flex-direction: column;
+    padding-left: 0.75rem !important;
+    padding-right: 0.75rem !important;
+    box-shadow: 1px 0 0 var(--color-sidebar-border), 4px 0 20px rgba(0, 0, 0, 0.04);
+}
+
+.admin-main {
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background: radial-gradient(at 0% 0%, var(--color-main-from) 0%, var(--color-main-to) 100%) !important;
+}
+
+/* Vendor Portal — same flex/background treatment as .admin-main, so the
+   footer sits at the bottom and the page reads like the same app. */
+.vendor-main {
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background: radial-gradient(at 0% 0%, var(--color-main-from) 0%, var(--color-main-to) 100%) !important;
+}
+
+/* ── Nav Items ── */
+
+.admin-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 1.6rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    font-weight: 500;
+    color: var(--color-sidebar-text);
+    text-decoration: none;
+    transition: all 150ms ease;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    width: 100%;
+    text-align: left;
+    margin-bottom: 0.2rem;
+    padding-left: 0.25rem;
+}
+
+/* .nav-group wraps a group header + its children as one unit at the top
+   level, standing in for what would otherwise be a single .admin-nav-item —
+   same bottom margin, so the gap before the next top-level row matches. */
+.nav-group {
+    margin-bottom: 0.2rem;
+}
+
+/* The last child link's own margin-bottom would otherwise stack with
+   .nav-group's, doubling the gap after an expanded group. */
+.nav-group-items > .admin-nav-item:last-child {
+    margin-bottom: 0;
+}
+
+/* Belt-and-suspenders: guarantee the icon/label gap on submenu rows
+   specifically (same value as every other nav row), so it can never end up
+   visually flush regardless of any other rule's specificity. */
+.admin-nav-item--submenu {
+    gap: 0.625rem !important;
+}
+
+.admin-nav-item svg {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    color: var(--color-sidebar-icon);
+    transition: color 150ms ease;
+}
+
+/* Remove icon background box — just the raw icon */
+.admin-nav-item-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    background: none !important;
+    border-radius: 0;
+    color: var(--color-sidebar-icon);
+    transition: color 150ms ease;
+}
+
+.admin-nav-item--top-level .admin-nav-item-icon {
+    color: var(--color-sidebar-icon);
+    background: none !important;
+}
+
+.admin-nav-item--top-level svg {
+    color: var(--color-sidebar-icon);
+}
+
+.admin-nav-item:hover {
+    background-color: var(--color-sidebar-hover-bg);
+    color: var(--color-accent, #1e7bc4) !important;
+}
+
+.admin-nav-item:hover svg {
+    color: var(--color-accent, #1e7bc4);
+}
+
+.admin-nav-item:hover .admin-nav-item-icon {
+    color: var(--color-accent, #1e7bc4);
+    background: none !important;
+}
+
+.admin-nav-item--submenu:hover {
+    color: var(--color-accent, #1e7bc4) !important;
+}
+
+.admin-nav-active {
+    background: color-mix(in srgb, var(--color-accent, #1e7bc4) 8%, transparent) !important;
+    color: var(--color-accent, #1e7bc4) !important;
+    font-weight: 600;
+    border-radius: 0.5rem !important;
+    box-shadow: none;
+}
+
+.admin-nav-active svg {
+    color: var(--color-accent, #1e7bc4) !important;
+}
+
+.admin-nav-active .admin-nav-item-icon {
+    color: var(--color-accent, #1e7bc4);
+    background: none !important;
+}
+
+.admin-sidebar-logout {
+    border-color: var(--color-sidebar-border);
+    padding: 0.625rem 0.75rem;
+}
+
+.admin-sidebar-logout-button {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 2.625rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid color-mix(in srgb, #dc2626 14%, transparent);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, #fff 85%, #fef2f2);
+    color: #b91c1c;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+
+.admin-sidebar-logout-button:hover {
+    border-color: color-mix(in srgb, #dc2626 30%, transparent);
+    background: #fef2f2;
+    color: #991b1b;
+    box-shadow: 0 1px 3px color-mix(in srgb, #dc2626 14%, transparent);
+}
+
+.admin-sidebar-logout-button:active {
+    background: #fee2e2;
+}
+
+.admin-sidebar-logout-button:focus-visible {
+    outline: 2px solid color-mix(in srgb, #dc2626 45%, transparent);
+    outline-offset: 2px;
+}
+
+.admin-sidebar-logout-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.875rem;
+    height: 1.875rem;
+    flex-shrink: 0;
+    border-radius: 0.5rem;
+    background: #fee2e2;
+    color: #b91c1c;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.admin-sidebar-logout-button:hover .admin-sidebar-logout-icon {
+    background: #dc2626;
+    color: #fff;
+}
+
+.admin-sidebar-logout-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.125rem;
+}
+
+.admin-sidebar-logout-title {
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+}
+
+/* ── Group Labels ── */
+
+.admin-nav-group-label {
+    display: flex;
+    align-items: center;
+    min-height: 1.6rem;
+    padding: 0.15rem 0.5rem;
+    padding-left: 0.25rem;
+    border: none;
+    border-radius: 0.5rem;
+    color: #374151;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    margin-bottom: 0;
+    transition: color 150ms ease, background-color 150ms ease;
+}
+
+.admin-nav-group-label > span:first-child {
+    gap: 0.625rem;
+}
+
+.admin-nav-group-label:hover {
+    color: var(--color-accent, #1e7bc4);
+    background-color: var(--color-sidebar-hover-bg);
+}
+
+.admin-nav-group-label:hover .admin-nav-group-chevron {
+    color: var(--color-accent, #1e7bc4);
+}
+
+.admin-nav-group-active,
+.admin-nav-group-active .admin-nav-group-chevron {
+    color: var(--color-accent, #1e7bc4);
+}
+
+.admin-nav-group-chevron {
+    color: #9ca3af;
+}
+
+/* Group icon — no background box */
+.admin-nav-group-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    flex-shrink: 0;
+    color: var(--color-sidebar-icon);
+    background: none !important;
+    border-radius: 0;
+}
+
+.admin-nav-group-label:hover .admin-nav-group-icon,
+.admin-nav-group-active .admin-nav-group-icon {
+    color: var(--color-accent, #1e7bc4);
+}
+
+/* Chevron wrap — no background */
+.admin-nav-group-chevron-wrap {
+    background: none;
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+/* Submenu indent with subtle left line */
+.nav-group-items {
+    margin-left: 1rem;
+    padding-left: 0.5rem;
+    border-left: 1px solid rgba(209, 213, 219, 0.7);
+}
+
+/* ── Search ── */
+
+.admin-sidebar-search-input {
+    color: var(--color-sidebar-search-text) !important;
+    font-size: 0.8rem;
+    background: #f9fafb !important;
+    border: 1px solid #e5e7eb !important;
+    border-radius: 0.4rem;
+}
+
+.admin-sidebar-search-input:focus {
+    border-color: color-mix(in srgb, var(--color-accent, #1e7bc4) 55%, transparent) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent, #1e7bc4) 12%, transparent);
+    background: #ffffff !important;
+}
+
+.admin-sidebar-search-input::placeholder {
+    color: var(--color-sidebar-search-placeholder) !important;
+}
+
+/* ── Collapsed Sidebar (desktop) ── */
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] {
+    padding-left: 0.5rem !important;
+    padding-right: 0.5rem !important;
+    transition: width 0.2s ease;
+}
+
+/* No hover-expand: Flux flags a collapsed sidebar "active" while the cursor is on it and
+   this used to widen it to 16rem. The collapsed rules below now apply regardless, so it
+   only opens from the toggle button. */
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .admin-sidebar-search {
+    display: none;
+}
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .admin-sidebar-logo {
+    width: 100%;
+    justify-content: center;
+}
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .admin-nav-group-label {
+    justify-content: center;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+}
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .admin-nav-group-label>span:first-child>span:last-child,
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .admin-nav-group-chevron-wrap {
+    display: none;
+}
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .admin-nav-item {
+    justify-content: center;
+    padding-left: 0.25rem;
+    padding-right: 0.25rem;
+}
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .admin-nav-item>span:not(.admin-nav-item-icon) {
+    display: none;
+}
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .admin-sidebar-logout {
+    padding-right: 0;
+    padding-left: 0;
+}
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .admin-sidebar-logout-button {
+    justify-content: center;
+    padding-right: 0.35rem;
+    padding-left: 0.35rem;
+}
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .admin-sidebar-logout-copy {
+    display: none;
+}
+
+.admin-sidebar[data-flux-sidebar-collapsed-desktop] .nav-group-items {
+    max-height: none !important;
+    opacity: 1 !important;
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+}
+
+/* ── Sticky Glassmorphic Header ── */
+
+.admin-header {
+    /* Above the Screen elements panel (z-index 45) so the tab trigger stays
+       clickable when the panel is open, while the panel still covers content. */
+    z-index: 50;
+    background: var(--color-header-bg) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--color-header-border) !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.01), 0 10px 20px -12px rgba(0, 0, 0, 0.05);
+}
+
+/* ── Premium Admin Floating Cards ── */
+
+.admin-card {
+    background: var(--color-surface-bg);
+    border-radius: 11px;
+    border: 1px solid var(--color-surface-border);
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.01), 0 2px 4px -1px rgba(0, 0, 0, 0.006), 0 20px 25px -5px rgba(0, 0, 0, 0.015);
+    transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+}
+
+.admin-card:hover {
+    /* transform: translateY(-2px); */
+    box-shadow: 0 12px 20px -8px color-mix(in srgb, var(--color-shadow-tint) 8%, transparent), 0 4px 6px -2px color-mix(in srgb, var(--color-shadow-tint) 3%, transparent);
+    /* border-color: var(--color-surface-hover-border); */
+}
+
+/* Dashboard: a clear visual hierarchy without adding unnecessary decoration. */
+.admin-dashboard-hero {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--color-hero-border);
+    border-radius: 10px;
+    background: linear-gradient(105deg, var(--color-hero-from) 0%, var(--color-hero-via) 54%, var(--color-hero-to) 100%);
+}
+
+.admin-dashboard-hero::after {
+    content: '';
+    position: absolute;
+    right: -5rem;
+    top: -7rem;
+    width: 17rem;
+    height: 17rem;
+    border-radius: 9999px;
+    background: var(--color-hero-glow);
+    filter: blur(4px);
+}
+
+.admin-dashboard-hero>* {
+    position: relative;
+    z-index: 1;
+}
+
+/* ── Dashboard Stat Cards (colored accent bar + solid icon badge) ── */
+
+.admin-stat-card {
+    padding-top: 1.375rem;
+    /* min-height: 8.8rem; */
+}
+
+.admin-stat-card-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 3px;
+}
+
+.admin-stat-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 9999px;
+    box-shadow: 0 4px 10px -2px color-mix(in srgb, var(--color-shadow-tint) 18%, transparent);
+}
+
+.admin-showcase-stat {
+    padding: 15px;
+}
+
+.admin-showcase-stat .admin-stat-icon {
+    width: 3.25rem;
+    height: 3.25rem;
+    box-shadow: none;
+}
+
+.admin-showcase-stat .admin-stat-value {
+    font-size: clamp(1.5rem, 2vw, 1.9rem);
+    letter-spacing: -0.045em;
+}
+
+/* ── Dashboard Chart Cards ── */
+
+.admin-chart-legend-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+
+/* ── Interactive Actions Redesign ── */
+
+.admin-quick-action {
+    transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.admin-quick-action:hover {
+    transform: translateY(-3px) scale(1.01);
+    box-shadow: 0 12px 20px -8px color-mix(in srgb, var(--color-primary) 15%, transparent);
+}
+
+/* ── Admin action buttons (Add / Save) ── */
+button {
+    cursor: pointer;
+    border-radius: 5px;
+}
+
+.admin-btn-success {
+    background: var(--color-primary);
+    border-radius: 5px;
+}
+
+.admin-btn-success:hover {
+    background: var(--color-success-hover);
+}
+
+.admin-btn-save {
+    background: var(--color-save);
+    height: 32px;
+}
+
+.admin-btn-save:hover {
+    background: var(--color-save-hover);
+}
+
+/* ── Page Header Action Buttons → always primary style ── */
+
+.page-header-actions [data-flux-button] {
+    background: linear-gradient(135deg, var(--color-accent, #1e7bc4) 0%, color-mix(in srgb, var(--color-accent, #1e7bc4) 78%, #000) 100%) !important;
+    color: #ffffff !important;
+    border: none !important;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--color-accent, #1e7bc4) 28%, transparent) !important;
+    font-weight: 500 !important;
+    transition: all 150ms ease !important;
+    border-radius: 5px !important;
+}
+
+.page-header-actions [data-flux-button]:hover {
+    opacity: 0.9 !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--color-accent, #1e7bc4) 38%, transparent) !important;
+}
+
+.page-header-actions [data-flux-button] svg { 
+    color: #ffffff !important;
+}
+
+.page-header-actions:empty,
+.page-header-actions:blank {
+    display: none !important;
+}
+
+.page-header-actions .admin-back-btn[data-flux-button] { 
+    background: #ffffff !important;
+    color: #6b7280 !important;
+    border: 1px solid #d1d5db !important;
+    box-shadow: none !important;
+}
+
+.page-header-actions .admin-back-btn[data-flux-button]:hover {
+    background: #f9fafb !important;
+    color: #374151 !important;
+    border-color: #9ca3af !important;
+    transform: none !important;
+    box-shadow: none !important;
+}
+
+.page-header-actions .admin-back-btn[data-flux-button] svg {
+    color: #6b7280 !important;
+}
+
+html.dark .page-header-actions .admin-back-btn[data-flux-button] {
+    background: transparent !important;
+    color: #94a3b8 !important;
+    border-color: rgba(71, 85, 105, 0.7) !important;
+}
+
+html.dark .page-header-actions .admin-back-btn[data-flux-button]:hover {
+    background: rgba(51, 65, 85, 0.4) !important;
+    color: #cbd5e1 !important;
+}
+
+html.dark .page-header-actions .admin-back-btn[data-flux-button] svg {
+    color: #94a3b8 !important;
+}
+
+/* ── Custom Tables Design ── */
+
+flux\:table,
+.flux-table-container {
+    border-radius: 1rem;
+    overflow: hidden;
+    border: 1px solid var(--color-surface-border);
+    background: var(--color-surface-bg);
+}
+
+flux\:table\:row {
+    transition: background-color 200ms ease;
+}
+
+flux\:table\:row:hover {
+    background-color: var(--color-surface-row-hover) !important;
+}
+
+/* ── Auth Screen Custom Styling ── */
+
+.auth-glass-card {
+    background: var(--color-auth-card-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--color-auth-card-border);
+    box-shadow: 0 20px 50px -12px rgba(10, 27, 20, 0.15), 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
+.dark .auth-glass-card {
+    box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.5);
+}
+
+.auth-hero-glow {
+    position: absolute;
+    width: 300px;
+    height: 300px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--color-auth-glow-green) 0%, var(--color-auth-glow-blue) 70%, transparent 100%);
+    filter: blur(40px);
+    z-index: 1;
+}
+
+/* ── Custom scrollbars ── */
+
+* {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-scrollbar-thumb) transparent;
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--color-scrollbar-thumb);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--color-scrollbar-thumb-hover);
+}
+
+/* ── Hidden scrollbar (still scrollable) — e.g. the homepage category slider.
+   Unlayered like the rules above, so it wins over the global `*` scrollbar
+   styling (a layered Tailwind utility would lose to it). ── */
+.no-scrollbar {
+    scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+/* ── Chat scrollbars (WhatsApp-style: a bit more visible than the site default) ── */
+
+.chat-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.4) transparent;
+}
+
+.chat-scroll::-webkit-scrollbar {
+    width: 6px;
+}
+
+.chat-scroll::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.4);
+    border-radius: 8px;
+}
+
+.chat-scroll::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.6);
+}
+
+/* ── Flux Controls Beautiful Styling overrides ── */
+
+/* Guaranteed gap between one field's control and the next field's label —
+   applied as a margin (not just an internal grid gap) so it holds even when
+   a field sits outside its neighbor's space-y-* wrapper (e.g. a translatable
+   field followed by a plain one, as in the product form). */
+[data-flux-field]:not(ui-radio, ui-checkbox) {
+    @apply grid gap-2.5 mb-4;
+}
+
+[data-flux-label] {
+    @apply !mb-0 !leading-tight font-medium text-zinc-700 dark:text-zinc-300;
+}
+
+input[data-flux-control], textarea[data-flux-control], select[data-flux-control] {
+    border-radius: 4px;
+    transition: all 200ms ease !important;
+    border-color: var(--color-input-border) !important;
+}
+
+/* Single-line controls get a fixed compact height — matches the sidebar search
+   input (32px) for a consistent input size across the whole admin panel.
+   Padding is reset too (Flux's own py-2/py-1.5 was sized for its taller
+   default height and clips text once the box shrinks). Textareas size
+   themselves via their own h-* class/rows instead, so a multi-line field
+   isn't clamped to input height. */
+input[data-flux-control], select[data-flux-control] {
+    height: 32px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+/* Plain (non-Flux) <select> elements — filter dropdowns, form selects, etc. —
+   get the same height/radius as everything else instead of their bigger
+   Tailwind-utility defaults (py-2 + rounded-lg). */
+select:not([data-flux-control]) {
+    height: 32px !important;
+    border-radius: 4px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+/* Data table search boxes (index page toolbars) — same treatment, matching
+   the sidebar search input this whole set of rules is modeled on. */
+input.rounded-lg.border-zinc-200.pl-9 {
+    height: 32px !important;
+    border-radius: 4px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+/* Placeholders read one step smaller than typed text, so they sit comfortably
+   inside the now-compact 32px controls instead of crowding the field. */
+input::placeholder, textarea::placeholder {
+    font-size: 0.8125rem;
+}
+
+input:focus[data-flux-control],
+textarea:focus[data-flux-control],
+select:focus[data-flux-control] {
+    @apply outline-hidden;
+    border-color: var(--color-accent, #1e7bc4) !important;
+    box-shadow: none;
+}
+
+button[data-flux-control][data-flux-variant="primary"] {
+    background: linear-gradient(135deg, var(--color-accent, #1e7bc4) 0%, color-mix(in srgb, var(--color-accent, #1e7bc4) 78%, #000) 100%) !important;
+    border: none !important;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--color-accent, #1e7bc4) 30%, transparent) !important;
+    transition: all 200ms ease !important;
+}
+
+button[data-flux-control][data-flux-variant="primary"]:hover {
+    opacity: 0.95 !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--color-accent, #1e7bc4) 40%, transparent) !important;
+}
+
+/* ── Admin Day/Night Theme ── */
+
+html.dark body {
+    background-color: var(--color-body-bg) !important;
+}
+
+html.dark .admin-header {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 10px 20px -12px rgba(0, 0, 0, 0.5);
+}
+
+html.dark footer {
+    background: rgba(15, 23, 42, 0.6) !important;
+    border-top-color: rgba(51, 65, 85, 0.7) !important;
+}
+
+html.dark .admin-sidebar {
+    --color-sidebar-bg: #1e293b;
+    --color-sidebar-border: rgba(51, 65, 85, 0.8);
+    --color-sidebar-text: #cbd5e1;
+    --color-sidebar-icon: #94a3b8;
+    --color-sidebar-hover-bg: rgba(51, 65, 85, 0.5);
+    background: #1e293b !important;
+    border-right-color: rgba(51, 65, 85, 0.8) !important;
+}
+
+html.dark .admin-sidebar .border-gray-100 {
+    border-color: rgba(51, 65, 85, 0.8) !important;
+}
+
+html.dark .admin-sidebar .admin-nav-group-label {
+    color: #94a3b8;
+}
+
+html.dark .admin-sidebar .nav-group-items {
+    border-left-color: rgba(71, 85, 105, 0.5);
+}
+
+html.dark .admin-sidebar-logout-button {
+    border-color: color-mix(in srgb, #f87171 20%, transparent);
+    background: color-mix(in srgb, #7f1d1d 18%, var(--color-sidebar-bg));
+    color: #fca5a5;
+}
+
+html.dark .admin-sidebar-logout-button:hover {
+    border-color: color-mix(in srgb, #f87171 35%, transparent);
+    background: color-mix(in srgb, #7f1d1d 30%, var(--color-sidebar-bg));
+    color: #fecaca;
+}
+
+html.dark .admin-sidebar-logout-icon {
+    background: color-mix(in srgb, #7f1d1d 45%, var(--color-sidebar-bg));
+    color: #fca5a5;
+}
+
+html.dark .admin-sidebar-logout-button:hover .admin-sidebar-logout-icon {
+    background: #dc2626;
+    color: #fff;
+}
+
+html.dark .admin-sidebar-search-input {
+    background: rgba(30, 41, 59, 0.8) !important;
+    border-color: rgba(71, 85, 105, 0.6) !important;
+    color: #e2e8f0 !important;
+}
+
+html.dark .admin-card {
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.35), 0 2px 4px -1px rgba(0, 0, 0, 0.3), 0 20px 25px -5px rgba(0, 0, 0, 0.25);
+}
+
+html.dark .admin-card:hover {
+    border-color: color-mix(in srgb, var(--color-accent, #1e7bc4) 40%, transparent);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.35), 0 10px 10px -5px rgba(0, 0, 0, 0.3);
+}
+
+html.dark flux\:text,
+html.dark [data-flux-text] {
+    color: var(--color-text-muted);
+}
+
+/* Adaptive dark: remap common hardcoded light utilities across admin views */
+
+html.dark .bg-white,
+html.dark .bg-gray-50 {
+    background-color: var(--color-util-bg-white);
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-zinc-50 {
+    background-color: var(--color-bg-muted);
+}
+
+html.dark .bg-zinc-100,
+html.dark .bg-slate-100,
+html.dark .bg-gray-100 {
+    background-color: rgba(51, 65, 85, 0.55);
+}
+
+html.dark .bg-zinc-200,
+html.dark .bg-slate-200 {
+    background-color: rgba(71, 85, 105, 0.65);
+}
+
+html.dark .hover\:bg-zinc-50:hover,
+html.dark .hover\:bg-slate-50:hover {
+    background-color: var(--color-bg-muted);
+}
+
+html.dark .hover\:bg-zinc-100:hover,
+html.dark .hover\:bg-slate-100:hover {
+    background-color: rgba(51, 65, 85, 0.55);
+}
+
+html.dark .hover\:bg-zinc-200:hover,
+html.dark .hover\:bg-slate-200:hover {
+    background-color: rgba(71, 85, 105, 0.65);
+}
+
+html.dark .hover\:bg-white:hover {
+    background-color: var(--color-util-bg-white);
+}
+
+html.dark [class~="bg-white/60"],
+html.dark [class~="bg-white/70"],
+html.dark [class~="bg-white/90"],
+html.dark [class~="bg-zinc-50/60"],
+html.dark [class~="bg-slate-50/50"],
+html.dark [class~="bg-slate-50/60"] {
+    background-color: rgba(30, 41, 59, 0.6) !important;
+}
+
+html.dark [class~="hover:bg-slate-50/50"]:hover {
+    background-color: rgba(51, 65, 85, 0.5) !important;
+}
+
+html.dark .bg-zinc-200\/80 {
+    background-color: rgba(71, 85, 105, 0.5) !important;
+}
+
+html.dark .text-zinc-900,
+html.dark .text-zinc-800,
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-gray-900,
+html.dark .text-gray-800,
+html.dark .text-neutral-950,
+html.dark .text-neutral-900,
+html.dark .text-neutral-800,
+html.dark .text-stone-950,
+html.dark .text-stone-900,
+html.dark .text-stone-800,
+html.dark .text-black {
+    color: var(--color-text-strong);
+}
+
+html.dark .text-zinc-700,
+html.dark .text-zinc-600,
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-gray-700,
+html.dark .text-gray-600,
+html.dark .text-neutral-700,
+html.dark .text-neutral-600,
+html.dark .text-stone-700,
+html.dark .text-stone-600 {
+    color: var(--color-text-muted);
+}
+
+html.dark .text-zinc-500,
+html.dark .text-slate-500,
+html.dark .text-gray-500,
+html.dark .text-neutral-500,
+html.dark .text-stone-500,
+html.dark .text-zinc-400,
+html.dark .text-slate-400,
+html.dark .text-gray-400,
+html.dark .text-neutral-400,
+html.dark .text-stone-400 {
+    color: #94a3b8;
+}
+
+html.dark .hover\:text-zinc-700:hover,
+html.dark .hover\:text-zinc-600:hover,
+html.dark .hover\:text-slate-600:hover,
+html.dark .hover\:text-slate-700:hover {
+    color: var(--color-text-muted);
+}
+
+html.dark .hover\:text-zinc-800:hover,
+html.dark .hover\:text-zinc-900:hover {
+    color: var(--color-text-strong);
+}
+
+html.dark .border-zinc-100,
+html.dark .border-zinc-200,
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-gray-100 {
+    border-color: var(--color-border-muted);
+}
+
+html.dark .border-zinc-300,
+html.dark .border-slate-300 {
+    border-color: var(--color-border-strong);
+}
+
+html.dark .hover\:border-zinc-300:hover,
+html.dark .hover\:border-slate-300:hover {
+    border-color: var(--color-border-strong);
+}
+
+html.dark .divide-zinc-100> :not([hidden])~ :not([hidden]),
+html.dark .divide-slate-100> :not([hidden])~ :not([hidden]),
+html.dark .divide-zinc-50> :not([hidden])~ :not([hidden]),
+html.dark .divide-gray-200> :not([hidden])~ :not([hidden]) {
+    border-color: var(--color-border-muted);
+}
+
+/* Soft status badges */
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-100 {
+    background-color: var(--color-badge-emerald-bg);
+}
+
+html.dark .text-emerald-700 {
+    color: var(--color-badge-emerald-text);
+}
+
+html.dark .bg-blue-50,
+html.dark .bg-blue-100 {
+    background-color: var(--color-badge-blue-bg);
+}
+
+html.dark .text-blue-700 {
+    color: var(--color-badge-blue-text);
+}
+
+html.dark .bg-sky-50,
+html.dark .bg-sky-100 {
+    background-color: var(--color-badge-sky-bg);
+}
+
+html.dark .bg-indigo-100 {
+    background-color: rgba(99, 102, 241, 0.15);
+}
+
+html.dark .bg-green-50,
+html.dark .bg-green-100 {
+    background-color: var(--color-badge-emerald-bg);
+}
+
+html.dark .text-sky-700 {
+    color: var(--color-badge-sky-text);
+}
+
+html.dark .text-indigo-600 {
+    color: var(--color-badge-indigo-text);
+}
+
+/* Jodit editor stays readable on dark */
+
+html.dark .jodit-container,
+html.dark .jodit-workplace,
+html.dark .jodit-status-bar {
+    background: var(--color-surface-bg) !important;
+    color: var(--color-text-strong);
+}
+
+/* Header calculator widget — key grid buttons */
+
+.admin-calc-key {
+    @apply flex h-full min-h-10 items-center justify-center rounded-lg bg-zinc-100 text-sm font-medium text-zinc-700 transition-colors hover:bg-zinc-200 cursor-pointer border-none dark:bg-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-600;
+}
+
+/* Developer Guide code blocks — syntax token colours.
+   Emitted by App\Support\DocHighlight as bare class names rather than
+   Tailwind utilities, because the token type is decided at runtime by the
+   tokenizer: a utility per token would be a class Tailwind cannot see in any
+   source file and would strip on build. Flat classes in a stylesheet survive
+   purging, and let the palette live in one place instead of in the token map. */
+
+.doc-c-plain { color: var(--doc-c-plain); }
+.doc-c-zinc { color: var(--doc-c-zinc); font-style: italic; }
+.doc-c-sky { color: var(--doc-c-sky); }
+.doc-c-emerald { color: var(--doc-c-emerald); }
+.doc-c-amber { color: var(--doc-c-amber); }
+.doc-c-violet { color: var(--doc-c-violet); }
+
+:root {
+    --doc-c-plain: #27272a;
+    --doc-c-zinc: #71717a;
+    --doc-c-sky: #0369a1;
+    --doc-c-emerald: #047857;
+    --doc-c-amber: #b45309;
+    --doc-c-violet: #7c3aed;
+}
+
+html.dark {
+    --doc-c-plain: #d4d4d8;
+    --doc-c-zinc: #8b8b96;
+    --doc-c-sky: #7dd3fc;
+    --doc-c-emerald: #6ee7b7;
+    --doc-c-amber: #fcd34d;
+    --doc-c-violet: #c4b5fd;
+}
+
+/* Anchor links reveal on section hover rather than sitting there permanently -
+   twelve permanent link icons is more chrome than content. */
+
+.doc-section-anchor {
+    opacity: 0;
+    transition: opacity 150ms ease;
+}
+
+.doc-section:hover .doc-section-anchor,
+.doc-section-anchor:focus-visible {
+    opacity: 1;
+}
+
+/* Keep admin data tables visually consistent across Livewire screens. */
+body.admin-panel table > thead > tr > th {
+    background-color: #f8fafc;
+    color: #52525b;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    line-height: 1.25;
+    padding: 10px 12px;
+    text-transform: uppercase;
+    border-bottom: 1px solid #e4e4e7;
+}
+
+/* Keep the record ID column compact and aligned on every admin list. It gets a
+   small fixed width (4.5rem) rather than 1%: many lists use table-layout:fixed
+   with a <colgroup>, where 1% is ~15px and a 3-digit ID spills into the Name
+   column. Some tables put a
+   small-screen expand control (and, for the CMS list, a drag handle) before the
+   ID, so cover the first three positions. Cells with a colspan (row details and
+   empty states) must not be constrained by these rules. */
+body.admin-panel table:has(th.admin-id-column:nth-child(1)) col:nth-child(1),
+body.admin-panel table:has(th.admin-id-column:nth-child(2)) col:nth-child(2),
+body.admin-panel table:has(th.admin-id-column:nth-child(3)) col:nth-child(3) {
+    width: 4.5rem !important;
+}
+
+/* The ID header is hidden below lg on some lists (hidden lg:table-cell); its
+   <col> must not keep reserving width there. */
+@media (max-width: 1023.98px) {
+    body.admin-panel table:has(th.admin-id-column.hidden:nth-child(1)) col:nth-child(1),
+    body.admin-panel table:has(th.admin-id-column.hidden:nth-child(2)) col:nth-child(2),
+    body.admin-panel table:has(th.admin-id-column.hidden:nth-child(3)) col:nth-child(3) {
+        width: 0 !important;
+    }
+}
+
+body.admin-panel table:has(th.admin-id-column:nth-child(1)) tr > th:nth-child(1),
+body.admin-panel table:has(th.admin-id-column:nth-child(1)) tr > td:nth-child(1):not([colspan]),
+body.admin-panel table:has(th.admin-id-column:nth-child(2)) tr > th:nth-child(2),
+body.admin-panel table:has(th.admin-id-column:nth-child(2)) tr > td:nth-child(2):not([colspan]),
+body.admin-panel table:has(th.admin-id-column:nth-child(3)) tr > th:nth-child(3),
+body.admin-panel table:has(th.admin-id-column:nth-child(3)) tr > td:nth-child(3):not([colspan]) {
+    width: 4.5rem !important;
+    min-width: 4.5rem;
+    max-width: none;
+    white-space: nowrap;
+    text-align: left !important;
+}
+
+/* Headers sit left by default, but keep the declaration out of the rule above
+   so per-column utilities like text-center can still override it — otherwise a
+   centered cell would render under a left-aligned header. */
+:where(body.admin-panel table > thead > tr > th) {
+    text-align: left;
+}
+
+body.admin-panel table > tbody > tr > td {
+    padding: 9px 12px;
+    border-bottom: 1px solid #e4e4e7;
+}
+
+body.admin-panel table > tbody > tr:last-child > td {
+    border-bottom: 0;
+}
+
+body.admin-panel table > tbody > tr {
+    transition: background-color 140ms ease;
+}
+
+body.admin-panel table > tbody > tr:hover {
+    background-color: #f8fafc;
+}
+
+html.dark body.admin-panel table > thead > tr > th {
+    background-color: #27272a;
+    color: #d4d4d8;
+    border-bottom-color: #3f3f46;
+}
+
+html.dark body.admin-panel table > tbody > tr > td {
+    border-bottom-color: #3f3f46;
+}
+
+html.dark body.admin-panel table > tbody > tr:hover {
+    background-color: #27272a;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .doc-section-anchor {
+        transition: none;
+    }
+}
+
+/* Header action buttons on small screens. Index pages keep their buttons in a
+   `.page-header-actions` row (often itself inside a `shrink-0` wrapper) that is
+   as wide as the buttons side by side — four of them are wider than a phone, so
+   the whole page scrolled sideways. Below `sm` the row and its wrapper may
+   shrink and wrap instead. Unlayered, so it outranks the shrink-0 utility. */
+@media (max-width: 639px) {
+    .page-header-actions,
+    :has(> .page-header-actions):not(body):not(html) {
+        flex-wrap: wrap;
+        flex-shrink: 1;
+        min-width: 0;
+        max-width: 100%;
+    }
+}
+
+/* ── Admin datatables: every list table scrolls sideways inside its bordered
+   card instead of squeezing columns or breaking the page, with a scrollbar that
+   is actually visible. Matches the wrapper by shape (a div whose direct child is
+   a table) so new lists get it without any markup. ── */
+body.admin-panel div:has(> table.divide-y) {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(100, 116, 139, 0.45) rgba(100, 116, 139, 0.08);
+}
+
+body.admin-panel div:has(> table.divide-y) > table {
+    min-width: 720px;
+}
+
+body.admin-panel div:has(> table.divide-y)::-webkit-scrollbar {
+    height: 8px;
+}
+
+body.admin-panel div:has(> table.divide-y)::-webkit-scrollbar-track {
+    background: rgba(100, 116, 139, 0.08);
+    border-radius: 999px;
+}
+
+body.admin-panel div:has(> table.divide-y)::-webkit-scrollbar-thumb {
+    background: rgba(100, 116, 139, 0.45);
+    border-radius: 999px;
+}
+
+body.admin-panel div:has(> table.divide-y)::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.7);
+}
+
+/* Balanced columns on every admin list, the way the Types table sizes them:
+   content-sized (auto layout, no wrapping) with the spare width shared out, and
+   the table scrolls sideways when it runs out of room. Per-page <colgroup>
+   percentages and inline table-layout:fixed made some lists lopsided (a lone ID
+   column swallowing the leftover), so they are neutralised here; the ID column
+   keeps its own 4.5rem rule above. Detail rows / empty states (colspan) may wrap. */
+body.admin-panel div:has(> table.divide-y) > table {
+    table-layout: auto !important;
+    white-space: nowrap;
+}
+
+:where(body.admin-panel div:has(> table.divide-y) > table) > colgroup > col {
+    width: auto !important;
+}
+
+body.admin-panel div:has(> table.divide-y) > table td[colspan] {
+    white-space: normal;
+}

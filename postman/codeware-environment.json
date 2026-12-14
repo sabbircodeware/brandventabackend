@@ -1,0 +1,29 @@
+{
+  "id": "codeware-env-local",
+  "name": "Codeware — Local",
+  "values": [
+    {
+      "key": "base_url",
+      "value": "http://codeware.test/api/v1",
+      "type": "default",
+      "enabled": true,
+      "description": "API root every request in the collection is built from (used directly as {{base_url}}/..., not /api/v1/... — the prefix must already be included here). Change the host to https://yourdomain.com/api/v1 for production."
+    },
+    {
+      "key": "admin_email",
+      "value": "admin@codeware.test",
+      "type": "default",
+      "enabled": true,
+      "description": "Reference only — not wired into any request. The collection has a single Auth > Login request, shared by both roles, so edit its body directly (or keep this here as a reminder of which account the Admin folder expects). Its token goes in the collection variable admin_token, not here: a collection variable shadows one of the same name in the environment."
+    },
+    {
+      "key": "admin_password",
+      "value": "",
+      "type": "secret",
+      "enabled": true,
+      "description": "Reference only — not wired into any request. See admin_email."
+    }
+  ],
+  "_postman_variable_scope": "environment",
+  "_postman_exported_using": "Postman/10.x"
+}

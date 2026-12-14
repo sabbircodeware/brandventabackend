@@ -1,0 +1,609 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\CmsSection;
+use App\Models\Post;
+use App\Models\PostCategory;
+use App\Models\Setting;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
+
+/**
+ * The on-site editor: an admin opens the live storefront from Theme Settings →
+ * Site Design and edits the page they are looking at in a drawer, instead of in a
+ * Page Settings screen in the panel.
+ *
+ * The storefront and the panel are different hosts with different session cookies
+ * (ScopeSessionCookieToHost), so the storefront cannot see that the visitor is an
+ * admin. The panel therefore mints a short-lived signed link to the storefront
+ * (enterUrl()); following it flags *that host's* session as an editing session,
+ * and from then on every storefront page carries the editor bar. The drawer itself
+ * is an iframe of the panel's own editor screen, which has the real admin login.
+ */
+class SiteEditor
+{
+    public const SESSION_KEY = 'site_editor_until';
+
+    /**
+     * Site-wide settings (Settings → General) a theme prints in its header and footer.
+     * They belong to the site, not to a theme, so they are the one thing the editor
+     * may write outside `theme_{slug}_*`.
+     */
+    public const SITE_KEYS = ['site_name', 'site_tagline', 'contact_address', 'contact_phone', 'contact_email', 'home_promo_banner_1', 'home_promo_banner_2'];
+
+    /** The ecommerce hero slider: a site-wide list setting (Settings, not a theme file). */
+    public const HERO_KEY = 'home_hero_slides';
+
+    /**
+     * The two promo tiles beside the ecommerce hero. Each tile is a slot (0 or 1): its picture is
+     * the site-wide `home_promo_banner_{n}` setting, its link the active theme's `promo_{n}_link`.
+     */
+    public const PROMO_KEY = 'home_promos';
+
+    /** Row fields that are the same in every language (pictures, addresses, colours). */
+    private const SHARED_FIELDS = ['image', 'icon', 'link', 'url', 'repo', 'button_url', 'text_color', 'tech'];
+
+    /**
+     * The language being edited when it is not the site's base one (`bn` while the page is
+     * shown in Bangla), else null. A row stores its base copy under the plain field name and
+     * the other language's copy beside it as `{field}_{code}`.
+     */
+    public static function locale(): ?string
+    {
+        $locale = app()->getLocale();
+
+        return $locale !== config('app.fallback_locale') ? $locale : null;
+    }
+
+    /** Whether a row field has a copy per language. */
+    public static function translatable(string $field): bool
+    {
+        return ! in_array($field, self::SHARED_FIELDS, true) && ! preg_match('/_[a-z]{2}$/', $field);
+    }
+
+    /** `title` becomes `title_bn` while editing in Bangla; a shared field, or the base language, keeps its name. */
+    public static function localField(string $field): string
+    {
+        $locale = static::locale();
+
+        return $locale && static::translatable($field) ? $field.'_'.$locale : $field;
+    }
+
+    /** A row as the visitor's language sees it: each filled `{field}_{code}` copy replaces the base one. */
+    public static function localizeRow(array $row): array
+    {
+        $locale = static::locale();
+
+        if (! $locale) {
+            return $row;
+        }
+
+        foreach ($row as $field => $value) {
+            if (is_string($field) && str_ends_with($field, '_'.$locale) && trim((string) $value) !== '') {
+                $row[substr($field, 0, -strlen($locale) - 1)] = $value;
+            }
+        }
+
+        return $row;
+    }
+
+    /** Whether `$name` is one of `$base`, or the other language's copy of a translatable one. */
+    private static function allowedRowField(string $name, array $base): bool
+    {
+        if (in_array($name, $base, true)) {
+            return true;
+        }
+
+        $locale = static::locale();
+
+        return $locale !== null
+            && str_ends_with($name, '_'.$locale)
+            && in_array(substr($name, 0, -strlen($locale) - 1), $base, true)
+            && static::translatable(substr($name, 0, -strlen($locale) - 1));
+    }
+
+    /** The fields of one card of a CMS section (Pages → sections), in the order a modal asks for them. */
+    public const CMS_CARD_FIELDS = ['image', 'title', 'subtitle', 'description', 'button_label', 'button_url', 'text_color'];
+
+    /** How long the storefront stays in editing mode without re-entering. */
+    private const TTL_MINUTES = 240;
+
+    /** Signed storefront link that switches editing mode on. Valid for two minutes. */
+    public static function enterUrl(): string
+    {
+        $root = rtrim((string) config('app.url'), '/');
+
+        URL::forceRootUrl($root);
+
+        try {
+            return URL::temporarySignedRoute('site-editor.enter', now()->addMinutes(2));
+        } finally {
+            URL::forceRootUrl(null);
+        }
+    }
+
+    public static function enter(Request $request): void
+    {
+        $request->session()->put(self::SESSION_KEY, now()->addMinutes(self::TTL_MINUTES)->getTimestamp());
+    }
+
+    public static function leave(Request $request): void
+    {
+        $request->session()->forget(self::SESSION_KEY);
+    }
+
+    public static function active(Request $request): bool
+    {
+        return $request->hasSession()
+            && (int) $request->session()->get(self::SESSION_KEY, 0) > now()->getTimestamp();
+    }
+
+    /**
+     * The attribute that marks a piece of text as editable in place: a theme
+     * setting (`attr('theme_x_title')`) or one field of one row of a list setting
+     * (`attr('theme_x_projects', 2, 'title')`). Empty for ordinary visitors, so
+     * the public markup carries nothing of the editor.
+     */
+    public static function attr(string $key, ?int $row = null, ?string $field = null): string
+    {
+        if (! static::active(request())) {
+            return '';
+        }
+
+        $path = $row === null ? $key : $key.'|'.$row.'|'.$field;
+
+        return ' data-edit="'.e($path).'"';
+    }
+
+    /**
+     * A piece of theme text with a built-in wording: the owner's saved copy when
+     * there is one, else `$default` (usually a translated __() string). Pair it
+     * with attr('theme_{slug}_{name}') so it can be changed on the page.
+     */
+    public static function text(string $slug, string $name, string $default): string
+    {
+        return ThemeSettings::localized($slug, 'theme_'.$slug.'_'.$name) ?: $default;
+    }
+
+    /** @var array<string, array{label: string, fields: array<int, array<string, mixed>>, max: int}> lists drawn on this request */
+    private static array $lists = [];
+
+    /**
+     * Marks a container as a list of rows the editor can add to (`list(...)`)
+     * and each row inside it (`row($i)`). Registers the list's fields so the
+     * editor's modal knows what to ask for. Empty for ordinary visitors.
+     *
+     * @param  array<int, array<string, mixed>>  $fields  name, label, optional type (text|textarea|media), placeholder
+     * @param  array<string, string>  $defaults  values a new row starts with
+     */
+    public static function list(string $key, string $label, array $fields, int $max = 12, array $defaults = [], string $tile = 'card', bool $open = false): string
+    {
+        if (! static::active(request())) {
+            return '';
+        }
+
+        $fields = array_map(fn (array $f) => $f + ['tr' => static::translatable((string) ($f['name'] ?? '')) && ($f['type'] ?? 'text') !== 'media'], $fields);
+
+        static::$lists[$key] ??= ['label' => $label, 'fields' => $fields, 'max' => $max];
+
+        return ' data-edit-list="'.e($key).'" data-edit-defaults="'.e(json_encode((object) $defaults)).'"'.($tile === 'pill' ? ' data-edit-tile="pill"' : '').($open ? ' data-edit-open' : '');
+    }
+
+    /** Marks a row of chips that live in one comma-separated field (a project's tech stack). */
+    public static function tags(string $key, int $row, string $field): string
+    {
+        return static::active(request()) ? ' data-edit-tags="'.e($key.'|'.$row.'|'.$field).'"' : '';
+    }
+
+    public static function tag(): string
+    {
+        return static::active(request()) ? ' data-edit-tag' : '';
+    }
+
+    /** Marks a picture the editor can replace (a theme upload setting such as the hero photo). */
+    public static function image(string $key): string
+    {
+        return static::active(request()) ? ' data-edit-image="'.e($key).'"' : '';
+    }
+
+    /** Marks a home banner slot: clicking it in the editor opens the advertisement picker. */
+    public static function adSlot(int $slot): string
+    {
+        return static::active(request()) ? ' data-edit-ad="'.$slot.'"' : '';
+    }
+
+    public static function row(int $index): string
+    {
+        return static::active(request()) ? ' data-edit-row="'.$index.'"' : '';
+    }
+
+    /** The lists drawn on this request, with their current rows, for the editor's script. */
+    public static function lists(): array
+    {
+        $slug = Themes::active();
+
+        return collect(static::$lists)->map(fn (array $list, string $key) => $list + ['rows' => static::rowsOf($slug, $key)])->all();
+    }
+
+    /** The saved rows of a list: the hero slider's own setting, else a theme setting. */
+    public static function rowsOf(string $slug, string $key): array
+    {
+        if ($key === self::HERO_KEY) {
+            return HeroSlides::stored();
+        }
+
+        if ($key === self::PROMO_KEY) {
+            return array_map(fn (int $n) => [
+                'image' => (string) Setting::get('home_promo_banner_'.$n, ''),
+                'link' => ThemeSettings::text($slug, 'theme_'.$slug.'_promo_'.$n.'_link'),
+            ], [1, 2]);
+        }
+
+        if ($section = static::cmsSection($key)) {
+            return array_values(array_filter((array) ($section->cards ?? []), 'is_array'));
+        }
+
+        return ThemeSettings::rows($slug, $key);
+    }
+
+    /** The CMS section a `cms_section_{id}` list key points at. */
+    private static function cmsSection(string $key): ?CmsSection
+    {
+        return preg_match('/^cms_section_(\d+)$/', $key, $m) ? CmsSection::find((int) $m[1]) : null;
+    }
+
+    /**
+     * Makes a CMS section's cards editable on the page: the container of the cards
+     * (`cmsList($section)`), each card (`row($i)`), and each text in a card
+     * (`attr('cms_section_{id}', $i, 'title')`). The section's own heading is
+     * `attr('cms_section_{id}_name')`. Empty for ordinary visitors.
+     */
+    public static function cmsList(CmsSection $section, string $tile = 'card', array $defaults = []): string
+    {
+        return static::list('cms_section_'.$section->id, 'card', [
+            ['name' => 'image', 'label' => 'Image', 'type' => 'media', 'size' => [600, 400]],
+            ['name' => 'title', 'label' => 'Title'],
+            ['name' => 'subtitle', 'label' => 'Subtitle'],
+            ['name' => 'description', 'label' => 'Description', 'type' => 'textarea'],
+            ['name' => 'button_label', 'label' => 'Button label'],
+            ['name' => 'button_url', 'label' => 'Button link'],
+            ['name' => 'text_color', 'label' => 'Text colour (e.g. #045b30)'],
+        ], 24, $defaults + ['title' => 'New card', 'description' => 'Write something about this.'], $tile);
+    }
+
+    /** A post's headline, editable where a theme prints it (the current language's copy). */
+    public static function postTitle(Post $post): string
+    {
+        return static::attr('post_'.$post->id.'_title');
+    }
+
+    /** A blog category's name, editable where a theme prints it. */
+    public static function categoryName(PostCategory $category): string
+    {
+        return static::attr('post_category_'.$category->id.'_name');
+    }
+
+    public static function cmsName(CmsSection $section): string
+    {
+        return static::attr('cms_section_'.$section->id.'_name');
+    }
+
+    public static function cmsText(CmsSection $section, int $card, string $field): string
+    {
+        return static::attr('cms_section_'.$section->id, $card, $field);
+    }
+
+    /**
+     * Adds, changes or removes one row of a list setting. `$row` null appends.
+     * Only lists an admin form declares (`setting-key`) can be touched, and a list
+     * never grows past the `:max` that form declares.
+     */
+    public static function saveRow(string $key, ?int $row, array $values, bool $delete): bool
+    {
+        $slug = Themes::active();
+        if ($key === self::PROMO_KEY) {
+            return static::savePromo($slug, $row, $values, $delete);
+        }
+
+        $hero = $key === self::HERO_KEY;
+        $cms = static::cmsSection($key);
+
+        if (! $hero && ! $cms) {
+            if (! preg_match('/^theme_'.preg_quote($slug, '/').'_[a-z0-9_]+$/', $key)) {
+                return false;
+            }
+
+            $forms = static::forms($slug);
+
+            if (! str_contains($forms, 'setting-key="'.$key.'"')) {
+                return false;
+            }
+        }
+
+        if ($hero) {
+            $max = HeroSlides::MAX;
+        } elseif ($cms) {
+            $max = 24;
+        } else {
+            $max = preg_match('/setting-key="'.preg_quote($key, '/').'"[^>]*?:max="(\d+)"/s', $forms, $m) ? (int) $m[1] : 24;
+        }
+
+        $rows = static::rowsOf($slug, $key);
+
+        $clean = [];
+        foreach ($values as $name => $value) {
+            if (is_string($name) && preg_match('/^[a-z_]+$/', $name) && is_scalar($value) && (! $hero || static::allowedRowField($name, array_keys(HeroSlides::blank()))) && (! $cms || static::allowedRowField($name, self::CMS_CARD_FIELDS))) {
+                $clean[$name] = mb_substr(trim((string) $value), 0, 5000);
+            }
+        }
+
+        if ($delete) {
+            if ($row === null || ! isset($rows[$row])) {
+                return false;
+            }
+            unset($rows[$row]);
+        } elseif ($row === null) {
+            if (count($rows) >= $max) {
+                return false;
+            }
+            $rows[] = $clean;
+        } else {
+            if (! isset($rows[$row])) {
+                return false;
+            }
+            $rows[$row] = $clean + $rows[$row];
+        }
+
+        if ($hero) {
+            Setting::set(self::HERO_KEY, json_encode(array_values(array_map(HeroSlides::normalize(...), $rows))));
+
+            return true;
+        }
+
+        if ($cms) {
+            return $cms->update(['cards' => array_values($rows)]);
+        }
+
+        return ThemeSettings::merge($slug, [$key => array_values($rows)]);
+    }
+
+    /** Writes one promo slot (see PROMO_KEY); a delete empties the slot, an add fills the first empty one. */
+    private static function savePromo(string $slug, ?int $row, array $values, bool $delete): bool
+    {
+        $rows = static::rowsOf($slug, self::PROMO_KEY);
+
+        if ($row === null && ! $delete) {
+            $row = collect($rows)->search(fn (array $r) => $r['image'] === '');
+        }
+
+        if (! is_int($row) || ! isset($rows[$row])) {
+            return false;
+        }
+
+        $n = $row + 1;
+        $new = $delete ? ['image' => '', 'link' => ''] : [
+            'image' => mb_substr(trim((string) ($values['image'] ?? $rows[$row]['image'])), 0, 2000),
+            'link' => mb_substr(trim((string) ($values['link'] ?? $rows[$row]['link'])), 0, 2000),
+        ];
+
+        Setting::set('home_promo_banner_'.$n, $new['image']);
+
+        return ThemeSettings::merge($slug, ['theme_'.$slug.'_promo_'.$n.'_link' => $new['link']]);
+    }
+
+    /** Source of the theme's admin forms: what they declare is what the editor may write. */
+    private static function forms(string $slug): string
+    {
+        $forms = '';
+
+        foreach (array_merge(glob(Themes::path().'/'.$slug.'/pages/*.blade.php') ?: [], glob(Themes::path().'/'.$slug.'/*settings.blade.php') ?: []) as $file) {
+            $forms .= (string) file_get_contents($file);
+        }
+
+        return $forms;
+    }
+
+    /**
+     * Writes one in-place edit back to the active theme's saved settings.
+     * Returns the key actually written, or null when the target is not something
+     * the theme's own forms declare — the editor can change only what the
+     * admin forms can.
+     */
+    public static function save(string $key, ?int $row, ?string $field, string $value): ?string
+    {
+        $slug = Themes::active();
+
+        if ($row === null && in_array($key, self::SITE_KEYS, true)) {
+            // The site name is what the header and footer print; blank would leave a hole.
+            if ($key === 'site_name' && $value === '') {
+                return null;
+            }
+
+            Setting::set($key, $value);
+
+            return $key;
+        }
+
+        if ($row === null && $value !== '' && preg_match('/^post_(category_)?(\d+)_(title|name)$/', $key, $m)) {
+            $model = $m[1] === 'category_' ? PostCategory::find((int) $m[2]) : Post::find((int) $m[2]);
+            $column = $m[1] === 'category_' ? 'name' : 'title';
+
+            if (! $model || $m[3] !== $column) {
+                return null;
+            }
+
+            // The copy being read: the visitor's language, which is what the page printed.
+            $model->setTranslation($column, app()->getLocale(), mb_substr($value, 0, 255));
+
+            return $model->save() ? $key : null;
+        }
+
+        if ($row === null && preg_match('/^cms_section_(\d+)_name$/', $key, $m)) {
+            $section = CmsSection::find((int) $m[1]);
+
+            return $section && $value !== '' && $section->update(['name' => mb_substr($value, 0, 255)]) ? $key : null;
+        }
+
+        if ($row !== null && $field !== null && in_array($field, self::CMS_CARD_FIELDS, true) && ($section = static::cmsSection($key))) {
+            $cards = array_values((array) ($section->cards ?? []));
+
+            if (! isset($cards[$row])) {
+                return null;
+            }
+
+            $cards[$row][static::localField($field)] = $value;
+
+            return $section->update(['cards' => $cards]) ? $key : null;
+        }
+
+        if ($key === self::HERO_KEY && $row !== null && $field !== null && array_key_exists($field, HeroSlides::blank())) {
+            $slides = HeroSlides::stored();
+
+            if (! isset($slides[$row])) {
+                return null;
+            }
+
+            $slides[$row][static::localField($field)] = $value;
+            Setting::set(self::HERO_KEY, json_encode($slides));
+
+            return $key;
+        }
+
+        if (! preg_match('/^theme_'.preg_quote($slug, '/').'_[a-z0-9_]+$/', $key)) {
+            return null;
+        }
+
+        if ($row === null && in_array($key, array_column(static::colorFields($slug), 'name'), true)) {
+            // A colour is a hex value, or blank for "the theme's own".
+            if ($value !== '' && ! preg_match('/^#[0-9a-fA-F]{3,8}$/', $value)) {
+                return null;
+            }
+
+            return ThemeSettings::merge($slug, [$key => $value]) ? $key : null;
+        }
+
+        $forms = static::forms($slug);
+
+        if ($row === null) {
+            if (! str_contains($forms, 'settings.'.$key.'"') && ! str_contains($forms, 'upload-key="'.$key.'"')) {
+                return null;
+            }
+
+            $locale = app()->getLocale();
+            $target = $locale !== config('app.fallback_locale') && str_contains($forms, 'settings.'.$key.'_'.$locale.'"')
+                ? $key.'_'.$locale
+                : $key;
+
+            return ThemeSettings::merge($slug, [$target => $value]) ? $target : null;
+        }
+
+        if (! str_contains($forms, 'setting-key="'.$key.'"') || $field === null || ! preg_match('/^[a-z_]+$/', $field)) {
+            return null;
+        }
+
+        $rows = ThemeSettings::rows($slug, $key);
+
+        if (! isset($rows[$row])) {
+            return null;
+        }
+
+        $rows[$row][static::localField($field)] = $value;
+
+        return ThemeSettings::merge($slug, [$key => $rows]) ? $key : null;
+    }
+
+    /**
+     * The colours a theme lets its owner change, from the theme's own `site-editor.json`
+     * (`colors`: key, group, label, hint, default, var — the CSS custom property or
+     * properties that carry it). The theme declares them, so the editor needs no
+     * knowledge of any one theme, and a colour not listed there cannot be written.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function colorFields(?string $slug = null): array
+    {
+        $slug ??= Themes::active();
+        $file = Themes::path().'/'.$slug.'/site-editor.json';
+
+        if (! preg_match('/^[A-Za-z0-9_-]+$/', $slug) || ! is_file($file)) {
+            return [];
+        }
+
+        $fields = json_decode((string) file_get_contents($file), true)['colors'] ?? [];
+
+        return collect($fields)
+            ->filter(fn ($f) => is_array($f) && preg_match('/^[a-z0-9_]+$/', (string) ($f['key'] ?? '')) && preg_match('/^#[0-9a-fA-F]{3,8}$/', (string) ($f['default'] ?? '')))
+            ->map(fn (array $f) => [
+                'name' => 'theme_'.$slug.'_'.$f['key'],
+                'group' => (string) ($f['group'] ?? 'Colours'),
+                'label' => (string) ($f['label'] ?? $f['key']),
+                'hint' => (string) ($f['hint'] ?? ''),
+                'default' => $f['default'],
+                'vars' => array_values(array_filter((array) ($f['var'] ?? []), fn ($v) => preg_match('/^--[a-z0-9-]+$/i', (string) $v))),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** Colour fields with the value each has right now ('' = the theme's default), for the editor's palette. */
+    public static function colorPicker(): ?array
+    {
+        $slug = Themes::active();
+        $fields = static::colorFields($slug);
+
+        if ($fields === []) {
+            return null;
+        }
+
+        return array_map(function (array $f) use ($slug) {
+            $v = ThemeSettings::text($slug, $f['name']);
+
+            return $f + ['value' => preg_match('/^#[0-9a-fA-F]{3,8}$/', $v) ? $v : ''];
+        }, $fields);
+    }
+
+    /**
+     * The typefaces this theme can be set in, for the editor's font picker: null when
+     * the theme's admin forms declare no font setting. Each option carries the CSS stack
+     * and @font-face sources it needs, so a pick can be previewed on the page before saving.
+     *
+     * @return array{key: string, value: string, options: list<array<string, mixed>>}|null
+     */
+    public static function fontPicker(): ?array
+    {
+        $slug = Themes::active();
+        $key = ThemeSettings::keyFor('font');
+
+        if (! str_contains(static::forms($slug), 'settings.'.$key.'"')) {
+            return null;
+        }
+
+        $stacks = ThemeFont::stacks();
+
+        return [
+            'key' => $key,
+            'value' => ThemeFont::normalize(ThemeSettings::text($slug, $key)),
+            'options' => collect(ThemeFont::options())->map(fn (string $label, string $value) => [
+                'value' => $value,
+                'label' => $label,
+                'stack' => ThemeFont::stackFor($value),
+                'faces' => ThemeFont::facesFor($value),
+            ])->values()->all(),
+        ];
+    }
+
+    /** The panel screen the drawer shows, for the settings group of the current page. */
+    public static function editorUrl(string $themeSlug, ?string $group): string
+    {
+        return route('admin.theme-settings.editor', array_filter(['slug' => $themeSlug, 'page' => $group]));
+    }
+
+    /** Origin (scheme + host) of a URL, for CSP source lists. */
+    public static function origin(string $url): string
+    {
+        $parts = parse_url($url);
+
+        return ($parts['scheme'] ?? 'https').'://'.($parts['host'] ?? '').(isset($parts['port']) ? ':'.$parts['port'] : '');
+    }
+}
