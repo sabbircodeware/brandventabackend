@@ -10,6 +10,7 @@ use App\Support\Telegram;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 
 class ContactController extends Controller
 {
@@ -17,12 +18,17 @@ class ContactController extends Controller
     {
         $validated = $request->validate([
             'full_name' => 'required|string|max:255',
-            'phone_number' => 'required|string|max:30',
+            'phone_number' => 'nullable|string|max:30',
             'email' => 'required|email|max:255',
-            'subject' => 'required|string|max:255',
+            // The website's form asks for a service instead of a subject, so
+            // either one is enough.
+            'service' => 'nullable|string|max:255',
+            'subject' => 'required_without:service|nullable|string|max:255',
             'message' => 'required|string|max:5000',
             'website' => 'nullable|string|max:255',
         ]);
+
+        $validated['subject'] ??= Str::limit('Enquiry: '.$validated['service'], 255, '');
 
         return $this->createContact($validated);
     }
@@ -81,16 +87,18 @@ class ContactController extends Controller
 
         $contact = Contact::create([
             'full_name' => $data['full_name'],
-            'phone_number' => $data['phone_number'],
+            'phone_number' => $data['phone_number'] ?? null,
             'email' => $data['email'],
+            'service' => $data['service'] ?? null,
             'subject' => $data['subject'],
             'message' => $data['message'],
         ]);
 
         $emailDetails = [
             'Full name' => $data['full_name'],
-            'Phone' => $data['phone_number'],
+            'Phone' => $data['phone_number'] ?? null,
             'Email' => $data['email'],
+            'Service' => $data['service'] ?? null,
             'Company' => $data['company'] ?? null,
             'Preferred date' => $data['preferred_date'] ?? null,
             'Preferred time' => $data['preferred_time'] ?? null,
@@ -121,6 +129,7 @@ class ContactController extends Controller
                 'phone_number' => $contact->phone_number,
                 'email' => $contact->email,
                 'company' => $data['company'] ?? null,
+                'service' => $contact->service,
                 'subject' => $contact->subject,
                 'preferred_date' => $data['preferred_date'] ?? null,
                 'preferred_time' => $data['preferred_time'] ?? null,

@@ -166,6 +166,9 @@
                                 @if ($contact->phone_number)
                                     <x-admin-row-details.item label="Phone">{{ $contact->phone_number }}</x-admin-row-details.item>
                                 @endif
+                                @if ($contact->service)
+                                    <x-admin-row-details.item label="Service">{{ $contact->service }}</x-admin-row-details.item>
+                                @endif
                                 <x-admin-row-details.item label="Date">{{ $contact->created_at->toDisplay() }}</x-admin-row-details.item>
                             </x-admin-row-details>
                         @endif
@@ -275,6 +278,9 @@
                     <x-admin-row-details.item label="Email">{{ $viewingContact->email }}</x-admin-row-details.item>
                     @if ($viewingContact->phone_number)
                         <x-admin-row-details.item label="Phone">{{ $viewingContact->phone_number }}</x-admin-row-details.item>
+                    @endif
+                    @if ($viewingContact->service)
+                        <x-admin-row-details.item label="Service">{{ $viewingContact->service }}</x-admin-row-details.item>
                     @endif
                     <x-admin-row-details.item label="Subject">{{ $viewingContact->subject }}</x-admin-row-details.item>
                     <x-admin-row-details.item label="Status">

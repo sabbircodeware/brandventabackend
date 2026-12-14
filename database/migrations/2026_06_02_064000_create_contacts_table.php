@@ -11,8 +11,9 @@ return new class extends Migration
         Schema::create('contacts', function (Blueprint $table) {
             $table->id();
             $table->string('full_name');
-            $table->string('phone_number');
+            $table->string('phone_number')->nullable();
             $table->string('email');
+            $table->string('service')->nullable();
             $table->string('subject');
             $table->text('message');
             $table->enum('status', ['read', 'unread'])->default('unread');

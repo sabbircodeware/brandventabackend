@@ -414,7 +414,7 @@
 								"header": [{ "key": "Content-Type", "value": "application/json" }],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n    \"full_name\": \"John Doe\",\n    \"phone_number\": \"+8801700000000\",\n    \"email\": \"john@example.com\",\n    \"subject\": \"General inquiry\",\n    \"message\": \"I'd like to know more about your products.\"\n}",
+									"raw": "{\n    \"full_name\": \"John Doe\",\n    \"phone_number\": \"+8801700000000\",\n    \"email\": \"john@example.com\",\n    \"service\": \"SEO\",\n    \"subject\": \"General inquiry\",\n    \"message\": \"I'd like to know more about your products.\"\n}",
 									"options": { "raw": { "language": "json" } }
 								},
 								"url": "{{base_url}}/contacts"

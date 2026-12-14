@@ -34,7 +34,7 @@ class ContactExportController extends Controller
             // A UTF-8 BOM so Excel doesn't mangle non-Latin (e.g. Bengali) text.
             fwrite($handle, "\xEF\xBB\xBF");
 
-            fputcsv($handle, ['ID', 'Name', 'Email', 'Phone', 'Subject', 'Message', 'Status', 'Created At']);
+            fputcsv($handle, ['ID', 'Name', 'Email', 'Phone', 'Service', 'Subject', 'Message', 'Status', 'Created At']);
 
             foreach ($contacts as $contact) {
                 fputcsv($handle, [
@@ -42,6 +42,7 @@ class ContactExportController extends Controller
                     $contact->full_name,
                     $contact->email,
                     $contact->phone_number,
+                    $contact->service,
                     $contact->subject,
                     $contact->message,
                     $contact->status,

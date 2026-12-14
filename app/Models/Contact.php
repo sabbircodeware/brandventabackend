@@ -23,6 +23,7 @@ class Contact extends Model
         'full_name',
         'phone_number',
         'email',
+        'service',
         'subject',
         'message',
         'status',

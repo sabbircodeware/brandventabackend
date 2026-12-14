@@ -120,7 +120,46 @@ it('submits a book demo form with preferred date and time', function () {
 it('validates required fields', function () {
     $this->postJson('/api/v1/contacts', [])
         ->assertUnprocessable()
-        ->assertJsonValidationErrors(['full_name', 'phone_number', 'email', 'subject', 'message']);
+        ->assertJsonValidationErrors(['full_name', 'email', 'subject', 'message']);
+});
+
+it('accepts a service instead of a subject, with no phone number', function () {
+    Mail::fake();
+
+    $this->postJson('/api/v1/contacts', [
+        'full_name' => 'Jane Doe',
+        'email' => 'jane@example.com',
+        'service' => 'SEO',
+        'message' => 'I need help ranking.',
+    ])
+        ->assertCreated()
+        ->assertJsonPath('data.service', 'SEO');
+
+    $this->assertDatabaseHas('contacts', [
+        'email' => 'jane@example.com',
+        'phone_number' => null,
+        'service' => 'SEO',
+        'subject' => 'Enquiry: SEO',
+    ]);
+});
+
+it('requires a valid Turnstile token once Turnstile is the active captcha', function () {
+    Mail::fake();
+    config([
+        'services.captcha.provider' => 'turnstile',
+        'services.turnstile.site_key' => 'site',
+        'services.turnstile.secret_key' => 'secret',
+    ]);
+    Http::fake(['challenges.cloudflare.com/*' => fn ($request) => Http::response(['success' => $request['response'] === 'good'])]);
+
+    $payload = ['full_name' => 'Jane Doe', 'email' => 'jane@example.com', 'service' => 'SEO', 'message' => 'Hello there'];
+
+    $this->postJson('/api/v1/contacts', $payload)->assertJsonValidationErrors(['captcha_token']);
+    $this->postJson('/api/v1/contacts', $payload + ['captcha_token' => 'bad'])->assertJsonValidationErrors(['captcha_token']);
+    expect(Contact::count())->toBe(0);
+
+    $this->postJson('/api/v1/contacts', $payload + ['captcha_token' => 'good'])->assertCreated();
+    expect(Contact::count())->toBe(1);
 });
 
 it('validates email format', function () {
