@@ -26,6 +26,8 @@ class Features
         'attributes' => 'Attributes (product variations: Color, Size, ...)',
         'brands' => 'Brands',
         'services' => 'Services',
+        'industries' => 'Industries',
+        'case-studies' => 'Case Studies',
         'advertisements' => 'Advertisements',
         'orders' => 'Orders & Reports',
         'discounts' => 'Discounts (Products)',
@@ -75,6 +77,8 @@ class Features
         'localization',
         'theme-settings',
         'developer-guide',
+        'industries',
+        'case-studies',
     ];
 
     /**

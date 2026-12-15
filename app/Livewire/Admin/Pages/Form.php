@@ -35,6 +35,10 @@ class Form extends Component
 
     public ?int $categoryId = null;
 
+    public ?int $industryId = null;
+
+    public ?int $caseStudyId = null;
+
     public array $title = [];
 
     #[Validate('nullable|string|max:255')]
@@ -76,6 +80,8 @@ class Form extends Component
             $this->productId = $page->product_id;
             $this->postId = $page->post_id;
             $this->serviceId = $page->service_id;
+            $this->industryId = $page->industry_id;
+            $this->caseStudyId = $page->case_study_id;
             $this->categoryId = $page->category_id;
             $this->hydrateTranslatable($page, ['title']);
             $this->slug = $page->slug;
@@ -263,7 +269,6 @@ class Form extends Component
         $rules['constant.*.type'] = 'nullable|in:textarea,file';
         $rules['constant.*.value'] = 'nullable|string|max:1000';
 
-
         $this->validate($rules);
 
         $data = [
@@ -305,6 +310,8 @@ class Form extends Component
             'product' => ['products', $this->productId],
             'post' => ['posts', $this->postId],
             'service' => ['services', $this->serviceId],
+            'industry' => ['industries', $this->industryId],
+            'case_study' => ['case_studies', $this->caseStudyId],
             'product_category', 'post_category' => ['categories', $this->categoryId],
             default => [null, null],
         };

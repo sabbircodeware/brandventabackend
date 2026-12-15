@@ -6,6 +6,8 @@ use App\Concerns\HasBulkSelection;
 use App\Concerns\HasPerPage;
 use App\Concerns\ImportsCsv;
 use App\Concerns\WithSearch;
+use App\Models\CaseStudy;
+use App\Models\Industry;
 use App\Models\Page;
 use App\Models\Post;
 use App\Models\PostCategory;
@@ -39,6 +41,8 @@ class Index extends Component
         'post' => 'Post',
         'product' => 'Product',
         'service' => 'Service',
+        'industry' => 'Industry',
+        'case_study' => 'Case Study',
         'product_category' => 'Product Category',
         'post_category' => 'Post Category',
     ];
@@ -274,6 +278,8 @@ class Index extends Component
             'product' => Product::find($page->product_id),
             'post' => Post::find($page->post_id),
             'service' => Service::find($page->service_id),
+            'industry' => Industry::find($page->industry_id),
+            'case_study' => CaseStudy::find($page->case_study_id),
             'product_category' => ProductCategory::find($page->category_id),
             'post_category' => PostCategory::find($page->category_id),
             default => null,

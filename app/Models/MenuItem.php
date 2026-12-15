@@ -94,6 +94,8 @@ class MenuItem extends Model
         'admin.product-brands' => 'brands',
         'admin.product-vendors' => 'products',
         'admin.services' => 'services',
+        'admin.industries' => 'industries',
+        'admin.case-studies' => 'case-studies',
         // A booking only exists because of a service, and its route sits behind the
         // same feature:services middleware - so it has to be gated here too. Without
         // this line the Bookings link survives the toggle, which keeps the Services

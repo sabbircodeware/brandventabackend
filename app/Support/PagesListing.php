@@ -17,6 +17,8 @@ class PagesListing
         'post' => 'Post',
         'product' => 'Product',
         'service' => 'Service',
+        'industry' => 'Industry',
+        'case_study' => 'Case Study',
         'product_category' => 'Product Category',
         'post_category' => 'Post Category',
     ];

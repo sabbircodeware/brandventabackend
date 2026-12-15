@@ -77,6 +77,10 @@ class AdminMenuSeeder extends Seeder
             ['Bookings', 'calendar-days', 'admin.bookings'],
         ]);
 
+        $this->standalone('Industries', 'building-office-2', 'admin.industries', 10);
+
+        $this->standalone('Case Studies', 'presentation-chart-line', 'admin.case-studies', 11);
+
         // Vouchers get their own group — the voucher product list with the
         // record of vouchers actually sold.
         $this->group('Vouchers', 12, [

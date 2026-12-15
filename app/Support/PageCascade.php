@@ -41,6 +41,8 @@ class PageCascade
             'product' => $page->product,
             'post' => $page->post,
             'service' => $page->service,
+            'industry' => $page->industry,
+            'case_study' => $page->caseStudy,
             'product_category' => ProductCategory::find($page->category_id),
             'post_category' => PostCategory::find($page->category_id),
             default => null,
