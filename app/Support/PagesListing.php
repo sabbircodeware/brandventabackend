@@ -23,6 +23,17 @@ class PagesListing
         'post_category' => 'Post Category',
     ];
 
+    /** The module (Features key) each type's records belong to; its pages go when it is switched off. */
+    public const FEATURES = [
+        'post' => 'blog',
+        'post_category' => 'blog',
+        'product' => 'products',
+        'product_category' => 'products',
+        'service' => 'services',
+        'industry' => 'industries',
+        'case_study' => 'case-studies',
+    ];
+
     public static function shown(string $type): bool
     {
         if (! array_key_exists($type, self::TYPES)) {
@@ -42,6 +53,7 @@ class PagesListing
     /** @return array<int, string> */
     public static function hiddenTypes(): array
     {
-        return array_values(array_filter(array_keys(self::TYPES), fn (string $type) => ! self::shown($type)));
+        return array_values(array_filter(array_keys(self::TYPES), fn (string $type) => ! self::shown($type)
+            || ! Features::enabled(self::FEATURES[$type] ?? '')));
     }
 }

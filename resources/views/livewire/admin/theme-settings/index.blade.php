@@ -69,7 +69,7 @@
          page; the header still shows what it is and expands in one click. --}}
     <x-admin-section-card plain header-border="border-zinc-100" icon="swatch" title="Site Design"
         description="Preview each installed theme, pick one and press Save on its card to make it live."
-        collapsible :collapsed="false">
+        collapsible collapsed>
 
         {{-- This card is where a theme is chosen and installed, so the question it
              draws is "how do I add one" — answered by the guide's creation
@@ -522,7 +522,7 @@
          flipping that switch does not also fold the card it sits in. --}}
     <x-admin-section-card plain header-border="border-zinc-100" icon="chat-bubble-left-right" title="Live Chat Widget"
         description="The support chat bubble on the public site. Visitors verify with an email code before chatting."
-        collapsible :collapsed="false">
+        collapsible collapsed>
 
         <x-slot:actions>
             <flux:switch wire:model.live="settings.chat_widget_enabled" aria-label="Enable Live Chat" title="Enable Live Chat" />

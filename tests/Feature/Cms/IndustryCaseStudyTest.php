@@ -5,8 +5,10 @@ use App\Livewire\Admin\CaseStudies\Index as CaseStudyIndex;
 use App\Livewire\Admin\Categories\Form as CategoryForm;
 use App\Livewire\Admin\Industries\Form as IndustryForm;
 use App\Livewire\Admin\Industries\Index as IndustryIndex;
+use App\Livewire\Admin\Pages\Index;
 use App\Models\CaseStudy;
 use App\Models\Category;
+use App\Models\Feature;
 use App\Models\Industry;
 use App\Models\Page;
 use App\Models\Service;
@@ -14,6 +16,7 @@ use App\Models\Type;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\TypeSeeder;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -86,4 +89,13 @@ it('creates a page along with a blog category', function () {
     $category = Category::sole();
 
     expect(Page::where('category_id', $category->id)->sole()->type)->toBe('post_category');
+});
+
+it('drops the page types of a switched-off module from the Pages screen', function () {
+    Feature::updateOrCreate(['key' => 'products'], ['label' => 'Products', 'is_enabled' => false]);
+    Cache::flush();
+
+    $types = (new Index)->visibleTypes();
+
+    expect($types)->not->toHaveKeys(['product', 'product_category'])->toHaveKeys(['service', 'industry', 'case_study']);
 });
