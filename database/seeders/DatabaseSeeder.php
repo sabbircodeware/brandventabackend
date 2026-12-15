@@ -5,6 +5,8 @@ namespace Database\Seeders;
 use App\Models\User;
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Themes\ClassicEcommerce\Database\Seeders\MenuSeeder;
+use Themes\Portfolio\Database\Seeders\ContentSeeder;
 
 class DatabaseSeeder extends Seeder
 {
@@ -57,9 +59,9 @@ class DatabaseSeeder extends Seeder
         // Theme seeders are optional: a theme folder can be deleted, and the
         // rest of the system must keep seeding without it.
         foreach ([
-            \Themes\ClassicEcommerce\Database\Seeders\MenuSeeder::class,
+            MenuSeeder::class,
             \Themes\Portfolio\Database\Seeders\MenuSeeder::class,
-            \Themes\Portfolio\Database\Seeders\ContentSeeder::class,
+            ContentSeeder::class,
         ] as $themeSeeder) {
             if (class_exists($themeSeeder)) {
                 $this->call($themeSeeder);
@@ -69,14 +71,16 @@ class DatabaseSeeder extends Seeder
         $this->call(EmailTemplatesSeeder::class);
         $this->call(NotificationsSeeder::class);
 
-        // Fake demo data (products, blog, orders) — not real content, safe for
-        // local/dev seeding but skip this on a real deploy's first seed.
-        $this->call(DemoContentSeeder::class);
+        // Fake demo data (products, posts, orders, bookings) is no longer seeded:
+        // none of it is real content. Run one by hand when a local database needs
+        // sample rows, e.g. `php artisan db:seed --class=DemoContentSeeder`.
+        // $this->call(DemoContentSeeder::class);
         // $this->call(OrderSeeder::class);
         // After OrderSeeder, so the demo rider gets a few orders assigned.
         $this->call(DeliveryBoySeeder::class);
-        $this->call(CommentSeeder::class);
-        $this->call(BlogCommentSeeder::class);
+        // Reviews and blog comments hang off the demo products/posts above.
+        // $this->call(CommentSeeder::class);
+        // $this->call(BlogCommentSeeder::class);
         $this->call(CouponSeeder::class);
         $this->call(DiscountSeeder::class);
         $this->call(FlashDealSeeder::class);

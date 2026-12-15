@@ -31,11 +31,6 @@ class Form extends Component
      */
     public string $autoSlug = '';
 
-    #[Validate('required|numeric|min:0|max:99999999.99')]
-    public string $price = '';
-
-    public string $featuredImage = '';
-
     public function mount(?int $id = null): void
     {
         if ($id) {
@@ -43,8 +38,6 @@ class Form extends Component
             $this->serviceId = $id;
             $this->hydrateTranslatable($service, ['name', 'description']);
             $this->slug = $service->slug;
-            $this->price = (string) $service->price;
-            $this->featuredImage = $service->featured_image ?? '';
         }
     }
 
@@ -86,8 +79,6 @@ class Form extends Component
             'name' => $this->translatablePayload('name'),
             'description' => $this->translatablePayload('description') ?: null,
             'slug' => $this->slug,
-            'price' => $this->price,
-            'featured_image' => $this->featuredImage ?: null,
         ];
 
         $creating = $this->serviceId === null;

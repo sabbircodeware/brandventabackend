@@ -42,13 +42,12 @@ it('filters services by search', function () {
 it('creates a service, inactive by default, with an auto-generated slug', function () {
     Livewire::test(ServiceForm::class)
         ->set('name.en', 'Home Installation')
-        ->set('price', '1500')
         ->call('save');
 
     $service = Service::sole();
     expect($service->getTranslation('name', 'en', false))->toBe('Home Installation')
         ->and($service->slug)->toBe('home-installation')
-        ->and((float) $service->price)->toBe(1500.0)
+        ->and((float) $service->price)->toBe(0.0)
         ->and($service->status)->toBe('inactive');
 });
 
@@ -58,7 +57,6 @@ it('rejects a duplicate slug', function () {
     Livewire::test(ServiceForm::class)
         ->set('name.en', 'Consulting')
         ->set('slug', 'consulting')
-        ->set('price', '100')
         ->call('save')
         ->assertHasErrors(['slug']);
 });
@@ -69,11 +67,11 @@ it('updates an existing service', function () {
     Livewire::test(ServiceForm::class, ['id' => $service->id])
         ->assertSet('name.en', 'Consulting')
         ->set('name.en', 'Premium Consulting')
-        ->set('price', '2000')
         ->call('save');
 
+    // Price is no longer on the form, so saving must leave it untouched.
     expect($service->fresh()->getTranslation('name', 'en', false))->toBe('Premium Consulting')
-        ->and((float) $service->fresh()->price)->toBe(2000.0);
+        ->and((float) $service->fresh()->price)->toBe((float) $service->price);
 });
 
 it('does not reset an inactive service back to active when saved from the form', function () {
@@ -81,7 +79,6 @@ it('does not reset an inactive service back to active when saved from the form',
 
     Livewire::test(ServiceForm::class, ['id' => $service->id])
         ->set('name.en', 'Consulting Plus')
-        ->set('price', '500')
         ->call('save');
 
     expect($service->fresh()->status)->toBe('inactive');

@@ -70,8 +70,8 @@ class AdminMenuSeeder extends Seeder
         // One "Service" group, with the Bookings inbox the storefront form
         // generates. Nested rather than as two siblings because a booking only
         // exists because of a service - the inbox belongs under the thing that
-        // produces it. Both sit behind the same feature:services toggle (see
-        // routes/admin.php), so a site with services off gets neither.
+        // produces it. Each has its own feature toggle (Bookings is a child of
+        // Services), so Bookings can be hidden alone; an emptied group is dropped.
         $this->group('Service', 9, [
             ['Services', 'sparkles', 'admin.services'],
             ['Bookings', 'calendar-days', 'admin.bookings'],

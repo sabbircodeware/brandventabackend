@@ -37,14 +37,6 @@
             </flux:field>
         </x-admin-locale-tabs>
 
-        <flux:field>
-            <flux:label>Price <span class="text-red-500 ml-0.5">*</span></flux:label>
-            <flux:input type="number" step="0.01" min="0" wire:model="price" placeholder="0.00" />
-            <flux:error name="price" />
-        </flux:field>
-
-        <x-media-picker model="featuredImage" label="Service Image" size-hint="1200 × 675" placeholder="Select an image from library" mimes="jpg,jpeg,png,webp,avif,svg" only-images dropzone />
-
         {{-- Footer --}}
         <div class="-mx-3 -mb-3 mt-4 flex items-center gap-3 flex-wrap rounded-b-[3px] border-t border-zinc-200 bg-zinc-50 px-3 py-3 dark:border-zinc-700 dark:bg-zinc-800/40">
             <x-admin-save-button :label="$serviceId ? 'Update Service' : 'Create Service'" />
