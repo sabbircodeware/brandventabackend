@@ -1,44 +1,188 @@
 {
 	"info": {
 		"name": "Codeware API",
-		"description": "Codeware REST API (v1) — public storefront endpoints, customer account (auth + profile), and admin CRUD.\n\n---\n\n**Setup**\n\n1. Set `base_url` — defaults to the local Herd/Laragon host, `https://codeware.test/api/v1`. The `/api/v1` prefix is part of the value.\n2. Run `Auth > Register` or `Auth > Login` once. The test script captures `data.token` into the `customer_token` collection variable automatically, so every authenticated customer request works from then on.\n3. For the **Admin** folder, log in with an *admin* account through `Auth > Login`, then copy the returned `data.token` into the `admin_token` collection variable. There is no separate admin login endpoint — admin vs customer is just a role on the same `users` table, and the same `Auth > Login` request serves both.\n4. Public endpoints need no auth at all.\n\n---\n\n**Conventions**\n\n**Response envelope.** There is no `JsonResource` — each controller hand-builds the body.\n\n- Paginated: `{ \"data\": [...], \"meta\": { \"current_page\", \"last_page\", \"per_page\", \"total\" } }`. `meta` has exactly those four keys, always. `GET /products` adds `meta.attributes` (facet list); `GET /notifications` adds `meta.unread_count`.\n- Single resource, create, update: `{ \"data\": { ... } }` — **no `meta` key at all**.\n- Un-paginated lists (`/pages`, `/product-categories`, `/settings/public`, `/layout`, `/cms`, and admin `/admin/pages`, `/admin/product-categories`, `/admin/settings`): `{ \"data\": [...] }`, no `meta`, and `?per_page` is ignored.\n- Deletes return `204` with an empty body.\n\n**Errors.** Laravel's stock shapes — the key is always `message`, never `error`. No global JSON exception renderer exists, so:\n\n- `422` validation → `{ \"message\": \"The given data was invalid.\", \"errors\": { \"field\": [\"...\"] } }`\n- `401` → `{ \"message\": \"Unauthenticated.\" }`\n- `403` → `{ \"message\": \"This action is unauthorized.\" }` (also returned for a blocked account or a deactivated role — the middleware revokes the token)\n- `404` → `{ \"message\": \"Not Found\" }`\n- `429` → `{ \"message\": \"Too Many Attempts.\" }`, `503` → shop closed for new orders\n\n> The collection sets `Accept: application/json` on every request. Without it Laravel does not treat the call as a JSON call, so a 422 comes back as a **302 redirect** and a 401 as a **redirect to the web login page** instead of a JSON error body.\n\n**`?locale=`.** Accepts the `code` of any active row in the `languages` table (`en` and `bn` as seeded). An unrecognised value is silently ignored rather than rejected. Honoured by `/posts`, `/pages`, `/products`, `/product-categories`, `/services`, `/settings/public` and `/vouchers` only — **no admin endpoint reads it**, so admin responses always return every translation as a `{ en: ..., bn: ... }` map.\n\n**`?per_page=`.** Defaults to the `pagination_per_page` setting (10) on public endpoints and to 15 (30 for media) on admin ones. Capped at 100, except comments and reviews which cap at 50.\n\n**Translatable fields.** Writes are nested — `\"title\": { \"en\": \"...\", \"bn\": \"...\" }` — while admin *reads* come back as the whole map. Asymmetric by design; both spellings are shown in the request bodies below.\n\n---\n\n**Not in this collection.** Themes and plugins have no REST surface at all — they are filesystem modules under `themes/{slug}/` and `plugins/{slug}/`, managed through Admin → Theme Settings and Admin → Plugin Settings. The storefront itself (shop, cart, checkout, account pages) is rendered server-side by Blade, not served over `/api/v1`.",
+		"description": "Codeware REST API (v1) — public storefront endpoints, customer account (auth + profile), and admin CRUD.\n\n---\n\n**Setup**\n\n1. Set `base_url` — defaults to the local Laragon API host (the API has its own host, `API_URL` in `.env`), `https://api.brandventa_backend.test/api/v1`. The `/api/v1` prefix is part of the value.\n2. Run `Auth > Register` or `Auth > Login` once. The test script captures `data.token` into the `customer_token` collection variable automatically, so every authenticated customer request works from then on.\n3. For the **Admin** folder, set `admin_email` and `admin_password` in the environment and run `Admin > Admin Login`; it saves `admin_token`. Admin and customer share the same login endpoint and `users` table.\n4. Public endpoints need no auth at all.\n5. Two-factor accounts get an `mfa_token` from Login instead of a token: run `Auth > MFA Verify`.\n6. If reCAPTCHA/Turnstile keys are configured, public POSTs (contacts, demos, subscribers, vouchers, orders) also need a `captcha_token` field.\n\n---\n\n**Conventions**\n\n**Response envelope.** There is no `JsonResource` — each controller hand-builds the body.\n\n- Paginated: `{ \"data\": [...], \"meta\": { \"current_page\", \"last_page\", \"per_page\", \"total\" } }`. `meta` has exactly those four keys, always. `GET /products` adds `meta.attributes` (facet list); `GET /notifications` adds `meta.unread_count`.\n- Single resource, create, update: `{ \"data\": { ... } }` — **no `meta` key at all**.\n- Un-paginated lists (`/pages`, `/product-categories`, `/settings/public`, `/layout`, `/cms`, and admin `/admin/pages`, `/admin/product-categories`, `/admin/settings`): `{ \"data\": [...] }`, no `meta`, and `?per_page` is ignored.\n- Deletes return `204` with an empty body.\n\n**Errors.** Laravel's stock shapes — the key is always `message`, never `error`. No global JSON exception renderer exists, so:\n\n- `422` validation → `{ \"message\": \"The given data was invalid.\", \"errors\": { \"field\": [\"...\"] } }`\n- `401` → `{ \"message\": \"Unauthenticated.\" }`\n- `403` → `{ \"message\": \"This action is unauthorized.\" }` (also returned for a blocked account or a deactivated role — the middleware revokes the token)\n- `404` → `{ \"message\": \"Not Found\" }`\n- `429` → `{ \"message\": \"Too Many Attempts.\" }`, `503` → shop closed for new orders\n\n> The collection sets `Accept: application/json` on every request. Without it Laravel does not treat the call as a JSON call, so a 422 comes back as a **302 redirect** and a 401 as a **redirect to the web login page** instead of a JSON error body.\n\n**`?locale=`.** Accepts the `code` of any active row in the `languages` table (`en` and `bn` as seeded). An unrecognised value is silently ignored rather than rejected. Honoured by `/posts`, `/pages`, `/products`, `/product-categories`, `/services`, `/settings/public` and `/vouchers` only — **no admin endpoint reads it**, so admin responses always return every translation as a `{ en: ..., bn: ... }` map.\n\n**`?per_page=`.** Defaults to the `pagination_per_page` setting (10) on public endpoints and to 15 (30 for media) on admin ones. Capped at 100, except comments and reviews which cap at 50.\n\n**Translatable fields.** Writes are nested — `\"title\": { \"en\": \"...\", \"bn\": \"...\" }` — while admin *reads* come back as the whole map. Asymmetric by design; both spellings are shown in the request bodies below.\n\n---\n\n**Not in this collection.** Themes and plugins have no REST surface at all — they are filesystem modules under `themes/{slug}/` and `plugins/{slug}/`, managed through Admin → Theme Settings and Admin → Plugin Settings. The storefront itself (shop, cart, checkout, account pages) is rendered server-side by Blade, not served over `/api/v1`.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
 		"_exporter_id": "codeware"
 	},
 	"header": [
-		{ "key": "Accept", "value": "application/json" }
+		{
+			"key": "Accept",
+			"value": "application/json"
+		}
 	],
 	"variable": [
-		{ "key": "base_url", "value": "https://codeware.test/api/v1", "type": "string" },
-		{ "key": "locale", "value": "en", "type": "string" },
-		{ "key": "per_page", "value": "15", "type": "string" },
-		{ "key": "customer_token", "value": "", "type": "string" },
-		{ "key": "admin_token", "value": "", "type": "string", "description": "Sanctum personal access token for the Admin folder. Run Auth > Login with an admin account and paste the data.token from the response. Set it here rather than in the environment: a collection variable shadows one of the same name in the environment, so a token pasted into the environment is silently ignored while this stays empty." },
-		{ "key": "product_slug", "value": "", "type": "string" },
-		{ "key": "product_id", "value": "", "type": "string" },
-		{ "key": "category_slug", "value": "", "type": "string" },
-		{ "key": "category_id", "value": "", "type": "string" },
-		{ "key": "post_slug", "value": "", "type": "string" },
-		{ "key": "post_id", "value": "", "type": "string" },
-		{ "key": "page_slug", "value": "", "type": "string" },
-		{ "key": "page_id", "value": "", "type": "string" },
-		{ "key": "revision_id", "value": "", "type": "string" },
-		{ "key": "media_id", "value": "", "type": "string" },
-		{ "key": "contact_id", "value": "", "type": "string" },
-		{ "key": "order_number", "value": "", "type": "string" },
-		{ "key": "order_email", "value": "", "type": "string" },
-		{ "key": "reset_token", "value": "", "type": "string" },
-		{ "key": "user_id", "value": "", "type": "string" },
-		{ "key": "chat_token", "value": "", "type": "string" },
-		{ "key": "subscriber_id", "value": "", "type": "string" },
-		{ "key": "device_id", "value": "test-device-1", "type": "string" },
-		{ "key": "notification_id", "value": "", "type": "string" },
-		{ "key": "service_slug", "value": "", "type": "string" },
-		{ "key": "voucher_slug", "value": "", "type": "string" },
-		{ "key": "voucher_id", "value": "", "type": "string" },
-		{ "key": "comment_id", "value": "", "type": "string" },
-		{ "key": "review_id", "value": "", "type": "string" },
-		{ "key": "social_provider", "value": "google", "type": "string" }
+		{
+			"key": "base_url",
+			"value": "https://api.brandventa_backend.test/api/v1",
+			"type": "string"
+		},
+		{
+			"key": "locale",
+			"value": "en",
+			"type": "string"
+		},
+		{
+			"key": "per_page",
+			"value": "15",
+			"type": "string"
+		},
+		{
+			"key": "customer_token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "admin_token",
+			"value": "",
+			"type": "string",
+			"description": "Filled by Admin > Admin Login."
+		},
+		{
+			"key": "product_slug",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "product_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "category_slug",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "category_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "post_slug",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "post_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "page_slug",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "page_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "revision_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "media_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "contact_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "order_number",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "order_email",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "reset_code",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "user_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "chat_token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "subscriber_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "device_id",
+			"value": "test-device-1",
+			"type": "string"
+		},
+		{
+			"key": "notification_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "service_slug",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "voucher_slug",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "voucher_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "comment_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "review_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "social_provider",
+			"value": "google",
+			"type": "string"
+		},
+		{
+			"key": "mfa_token",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "mfa_target",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "flash_deal_id",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "captcha_token",
+			"value": "",
+			"type": "string"
+		}
 	],
 	"item": [
 		{
@@ -62,11 +206,20 @@
 					],
 					"request": {
 						"method": "POST",
-						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
 						"body": {
 							"mode": "raw",
 							"raw": "{\n    \"name\": \"Jane Customer\",\n    \"email\": \"jane@example.com\",\n    \"password\": \"password\",\n    \"password_confirmation\": \"password\"\n}",
-							"options": { "raw": { "language": "json" } }
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
 						},
 						"url": "{{base_url}}/auth/register"
 					}
@@ -77,10 +230,17 @@
 						{
 							"listen": "test",
 							"script": {
+								"type": "text/javascript",
 								"exec": [
 									"if (pm.response.code === 200) {",
-									"    const body = pm.response.json();",
-									"    pm.collectionVariables.set('customer_token', body.data.token);",
+									"    const data = pm.response.json().data;",
+									"    if (data.mfa_required) {",
+									"        // Two-factor account: answer with Auth > MFA Verify.",
+									"        pm.collectionVariables.set('mfa_token', data.mfa_token);",
+									"        pm.collectionVariables.set('mfa_target', 'customer_token');",
+									"    } else {",
+									"        pm.collectionVariables.set('customer_token', data.token);",
+									"    }",
 									"}"
 								]
 							}
@@ -88,20 +248,125 @@
 					],
 					"request": {
 						"method": "POST",
-						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
 						"body": {
 							"mode": "raw",
 							"raw": "{\n    \"email\": \"jane@example.com\",\n    \"password\": \"password\"\n}",
-							"options": { "raw": { "language": "json" } }
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
 						},
 						"url": "{{base_url}}/auth/login"
 					}
 				},
 				{
+					"name": "MFA Verify",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": "{{base_url}}/auth/mfa/verify",
+						"description": "Answers the challenge Login returns for a two-factor account. Send exactly one of `code` (authenticator app), `recovery_code`, or `credential` (passkey assertion). The challenge expires after 5 minutes. The token is saved to whichever login started it (customer or admin).",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"mfa_token\": \"{{mfa_token}}\",\n    \"code\": \"123456\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const target = pm.collectionVariables.get('mfa_target') || 'customer_token';",
+									"    pm.collectionVariables.set(target, pm.response.json().data.token);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
+					"name": "MFA Passkey Options",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": "{{base_url}}/auth/mfa/options",
+						"description": "Fresh WebAuthn options for a passkey account. Returns a new `mfa_token` that replaces the old one.",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"mfa_token\": \"{{mfa_token}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    pm.collectionVariables.set('mfa_token', pm.response.json().data.mfa_token);",
+									"}"
+								]
+							}
+						}
+					]
+				},
+				{
 					"name": "Logout",
 					"request": {
 						"method": "POST",
-						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_token}}", "type": "string" }] },
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{customer_token}}",
+									"type": "string"
+								}
+							]
+						},
 						"url": "{{base_url}}/auth/logout"
 					}
 				},
@@ -120,11 +385,20 @@
 					],
 					"request": {
 						"method": "POST",
-						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
 						"body": {
 							"mode": "raw",
 							"raw": "{\n    \"email\": \"jane@example.com\"\n}",
-							"options": { "raw": { "language": "json" } }
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
 						},
 						"url": "{{base_url}}/auth/forgot-password"
 					}
@@ -133,13 +407,23 @@
 					"name": "Reset Password",
 					"request": {
 						"method": "POST",
-						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
 						"body": {
 							"mode": "raw",
-							"raw": "{\n    \"token\": \"{{reset_token}}\",\n    \"email\": \"jane@example.com\",\n    \"password\": \"new-password\",\n    \"password_confirmation\": \"new-password\"\n}",
-							"options": { "raw": { "language": "json" } }
+							"raw": "{\n    \"email\": \"jane@example.com\",\n    \"code\": \"{{reset_code}}\",\n    \"password\": \"new-password\",\n    \"password_confirmation\": \"new-password\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
 						},
-						"url": "{{base_url}}/auth/reset-password"
+						"url": "{{base_url}}/auth/reset-password",
+						"description": "Redeems the code emailed by Forgot Password and sets the new password in one call."
 					}
 				},
 				{
@@ -154,7 +438,16 @@
 					"name": "Resend Verification Email",
 					"request": {
 						"method": "POST",
-						"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_token}}", "type": "string" }] },
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{customer_token}}",
+									"type": "string"
+								}
+							]
+						},
 						"url": "{{base_url}}/auth/email/resend"
 					}
 				},
@@ -179,21 +472,42 @@
 		{
 			"name": "Profile",
 			"description": "The authenticated customer's own account.",
-			"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_token}}", "type": "string" }] },
+			"auth": {
+				"type": "bearer",
+				"bearer": [
+					{
+						"key": "token",
+						"value": "{{customer_token}}",
+						"type": "string"
+					}
+				]
+			},
 			"item": [
 				{
 					"name": "Get Profile",
-					"request": { "method": "GET", "url": "{{base_url}}/profile" }
+					"request": {
+						"method": "GET",
+						"url": "{{base_url}}/profile"
+					}
 				},
 				{
 					"name": "Update Profile",
 					"request": {
 						"method": "PUT",
-						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
 						"body": {
 							"mode": "raw",
 							"raw": "{\n    \"name\": \"Jane Updated\",\n    \"email\": \"jane@example.com\"\n}",
-							"options": { "raw": { "language": "json" } }
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
 						},
 						"url": "{{base_url}}/profile"
 					}
@@ -203,31 +517,61 @@
 		{
 			"name": "Firebase",
 			"description": "FCM device token registration — App\\Support\\Firebase::sendToUser() pushes to every token a user has registered here.",
-			"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_token}}", "type": "string" }] },
+			"auth": {
+				"type": "bearer",
+				"bearer": [
+					{
+						"key": "token",
+						"value": "{{customer_token}}",
+						"type": "string"
+					}
+				]
+			},
 			"item": [
 				{
 					"name": "Register Device Token",
 					"request": {
 						"method": "POST",
-						"header": [{ "key": "Content-Type", "value": "application/json" }],
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
 						"body": {
 							"mode": "raw",
 							"raw": "{\n    \"token\": \"REPLACE_WITH_FCM_DEVICE_TOKEN\",\n    \"device_id\": \"{{device_id}}\"\n}",
-							"options": { "raw": { "language": "json" } }
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
 						},
 						"url": "{{base_url}}/firebase/tokens"
 					}
 				},
 				{
 					"name": "Remove Device Token",
-					"request": { "method": "DELETE", "url": "{{base_url}}/firebase/tokens/{{device_id}}" }
+					"request": {
+						"method": "DELETE",
+						"url": "{{base_url}}/firebase/tokens/{{device_id}}"
+					}
 				}
 			]
 		},
 		{
 			"name": "Notifications",
 			"description": "The authenticated user's own database notifications — API equivalent of the admin bell (Livewire\\Admin\\Notifications\\Bell).",
-			"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_token}}", "type": "string" }] },
+			"auth": {
+				"type": "bearer",
+				"bearer": [
+					{
+						"key": "token",
+						"value": "{{customer_token}}",
+						"type": "string"
+					}
+				]
+			},
 			"item": [
 				{
 					"name": "List Notifications",
@@ -235,26 +579,46 @@
 						"method": "GET",
 						"url": {
 							"raw": "{{base_url}}/notifications?per_page={{per_page}}&status=",
-							"host": ["{{base_url}}"],
-							"path": ["notifications"],
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"notifications"
+							],
 							"query": [
-								{ "key": "per_page", "value": "{{per_page}}" },
-								{ "key": "status", "value": "unread", "disabled": true }
+								{
+									"key": "per_page",
+									"value": "{{per_page}}"
+								},
+								{
+									"key": "status",
+									"value": "unread",
+									"disabled": true
+								}
 							]
 						}
 					}
 				},
 				{
 					"name": "Mark Notification As Read",
-					"request": { "method": "POST", "url": "{{base_url}}/notifications/{{notification_id}}/read" }
+					"request": {
+						"method": "POST",
+						"url": "{{base_url}}/notifications/{{notification_id}}/read"
+					}
 				},
 				{
 					"name": "Mark All Notifications As Read",
-					"request": { "method": "POST", "url": "{{base_url}}/notifications/read-all" }
+					"request": {
+						"method": "POST",
+						"url": "{{base_url}}/notifications/read-all"
+					}
 				},
 				{
 					"name": "Delete Notification",
-					"request": { "method": "DELETE", "url": "{{base_url}}/notifications/{{notification_id}}" }
+					"request": {
+						"method": "DELETE",
+						"url": "{{base_url}}/notifications/{{notification_id}}"
+					}
 				}
 			]
 		},
@@ -271,21 +635,73 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/products?locale={{locale}}&per_page={{per_page}}&category={{category_slug}}&search=&featured=",
-									"host": ["{{base_url}}"],
-									"path": ["products"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"products"
+									],
 									"query": [
-										{ "key": "locale", "value": "{{locale}}" },
-										{ "key": "per_page", "value": "{{per_page}}" },
-										{ "key": "category", "value": "{{category_slug}}" },
-										{ "key": "search", "value": "", "disabled": true },
-										{ "key": "featured", "value": "1", "disabled": true }
+										{
+											"key": "locale",
+											"value": "{{locale}}"
+										},
+										{
+											"key": "per_page",
+											"value": "{{per_page}}"
+										},
+										{
+											"key": "category",
+											"value": "{{category_slug}}"
+										},
+										{
+											"key": "search",
+											"value": ""
+										},
+										{
+											"key": "featured",
+											"value": ""
+										},
+										{
+											"key": "upcoming",
+											"value": "1",
+											"disabled": true
+										},
+										{
+											"key": "min_price",
+											"value": "100",
+											"disabled": true
+										},
+										{
+											"key": "max_price",
+											"value": "5000",
+											"disabled": true
+										},
+										{
+											"key": "type",
+											"value": "physical",
+											"disabled": true
+										},
+										{
+											"key": "attributes[size][]",
+											"value": "42",
+											"disabled": true
+										},
+										{
+											"key": "page",
+											"value": "2",
+											"disabled": true
+										}
 									]
 								}
 							}
 						},
 						{
 							"name": "Get Product by Slug",
-							"request": { "method": "GET", "url": "{{base_url}}/products/{{product_slug}}?locale={{locale}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/products/{{product_slug}}?locale={{locale}}"
+							}
 						}
 					]
 				},
@@ -294,11 +710,17 @@
 					"item": [
 						{
 							"name": "List Product Categories",
-							"request": { "method": "GET", "url": "{{base_url}}/product-categories?locale={{locale}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/product-categories?locale={{locale}}"
+							}
 						},
 						{
 							"name": "Get Product Category by Slug",
-							"request": { "method": "GET", "url": "{{base_url}}/product-categories/{{category_slug}}?locale={{locale}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/product-categories/{{category_slug}}?locale={{locale}}"
+							}
 						}
 					]
 				},
@@ -311,19 +733,36 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/services?locale={{locale}}&per_page={{per_page}}&search=",
-									"host": ["{{base_url}}"],
-									"path": ["services"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"services"
+									],
 									"query": [
-										{ "key": "locale", "value": "{{locale}}" },
-										{ "key": "per_page", "value": "{{per_page}}" },
-										{ "key": "search", "value": "", "disabled": true }
+										{
+											"key": "locale",
+											"value": "{{locale}}"
+										},
+										{
+											"key": "per_page",
+											"value": "{{per_page}}"
+										},
+										{
+											"key": "search",
+											"value": "",
+											"disabled": true
+										}
 									]
 								}
 							}
 						},
 						{
 							"name": "Get Service by Slug",
-							"request": { "method": "GET", "url": "{{base_url}}/services/{{service_slug}}?locale={{locale}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/services/{{service_slug}}?locale={{locale}}"
+							}
 						}
 					]
 				},
@@ -336,20 +775,40 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/posts?locale={{locale}}&per_page={{per_page}}&category={{category_slug}}&search=",
-									"host": ["{{base_url}}"],
-									"path": ["posts"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"posts"
+									],
 									"query": [
-										{ "key": "locale", "value": "{{locale}}" },
-										{ "key": "per_page", "value": "{{per_page}}" },
-										{ "key": "category", "value": "{{category_slug}}" },
-										{ "key": "search", "value": "", "disabled": true }
+										{
+											"key": "locale",
+											"value": "{{locale}}"
+										},
+										{
+											"key": "per_page",
+											"value": "{{per_page}}"
+										},
+										{
+											"key": "category",
+											"value": "{{category_slug}}"
+										},
+										{
+											"key": "search",
+											"value": "",
+											"disabled": true
+										}
 									]
 								}
 							}
 						},
 						{
 							"name": "Get Post by Slug",
-							"request": { "method": "GET", "url": "{{base_url}}/posts/{{post_slug}}?locale={{locale}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/posts/{{post_slug}}?locale={{locale}}"
+							}
 						}
 					]
 				},
@@ -358,11 +817,17 @@
 					"item": [
 						{
 							"name": "List Pages",
-							"request": { "method": "GET", "url": "{{base_url}}/pages?locale={{locale}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/pages?locale={{locale}}"
+							}
 						},
 						{
 							"name": "Get Page by Slug",
-							"request": { "method": "GET", "url": "{{base_url}}/pages/{{page_slug}}?locale={{locale}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/pages/{{page_slug}}?locale={{locale}}"
+							}
 						}
 					]
 				},
@@ -371,7 +836,10 @@
 					"item": [
 						{
 							"name": "Get Public Settings",
-							"request": { "method": "GET", "url": "{{base_url}}/settings/public" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/settings/public"
+							}
 						}
 					]
 				},
@@ -380,7 +848,10 @@
 					"item": [
 						{
 							"name": "Get Layout",
-							"request": { "method": "GET", "url": "{{base_url}}/layout" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/layout"
+							}
 						}
 					]
 				},
@@ -393,11 +864,22 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/cms?page=home&name=",
-									"host": ["{{base_url}}"],
-									"path": ["cms"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"cms"
+									],
 									"query": [
-										{ "key": "page", "value": "home" },
-										{ "key": "name", "value": "hero", "disabled": true }
+										{
+											"key": "page",
+											"value": "home"
+										},
+										{
+											"key": "name",
+											"value": "hero",
+											"disabled": true
+										}
 									]
 								}
 							}
@@ -411,11 +893,20 @@
 							"name": "Submit Contact Form",
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"full_name\": \"John Doe\",\n    \"phone_number\": \"+8801700000000\",\n    \"email\": \"john@example.com\",\n    \"service\": \"SEO\",\n    \"subject\": \"General inquiry\",\n    \"message\": \"I'd like to know more about your products.\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/contacts"
 							}
@@ -424,11 +915,20 @@
 							"name": "Request Demo",
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"full_name\": \"John Doe\",\n    \"phone_number\": \"+8801700000000\",\n    \"email\": \"john@example.com\",\n    \"company\": \"Acme Corp\",\n    \"message\": \"I'd like a demo of your platform.\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/request-demo"
 							}
@@ -437,11 +937,20 @@
 							"name": "Book Demo",
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"full_name\": \"John Doe\",\n    \"phone_number\": \"+8801700000000\",\n    \"email\": \"john@example.com\",\n    \"company\": \"Acme Corp\",\n    \"preferred_date\": \"2026-10-01\",\n    \"preferred_time\": \"3:00 PM\",\n    \"message\": \"Looking forward to seeing a live walkthrough.\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/book-demo"
 							}
@@ -455,11 +964,20 @@
 							"name": "Subscribe",
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"email\": \"subscriber@example.com\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/subscribers"
 							}
@@ -472,17 +990,29 @@
 					"item": [
 						{
 							"name": "Get Cart",
-							"request": { "method": "GET", "url": "{{base_url}}/cart" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/cart"
+							}
 						},
 						{
 							"name": "Add to Cart",
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"product_id\": {{product_id}},\n    \"quantity\": 1,\n    \"attributes\": { \"size\": \"42\" }\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/cart"
 							}
@@ -491,22 +1021,37 @@
 							"name": "Update Cart Item",
 							"request": {
 								"method": "PUT",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"quantity\": 2,\n    \"attributes\": { \"size\": \"42\" }\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/cart/items/{{product_id}}"
 							}
 						},
 						{
 							"name": "Remove Cart Item",
-							"request": { "method": "DELETE", "url": "{{base_url}}/cart/items/{{product_id}}" }
+							"request": {
+								"method": "DELETE",
+								"url": "{{base_url}}/cart/items/{{product_id}}"
+							}
 						},
 						{
 							"name": "Clear Cart",
-							"request": { "method": "DELETE", "url": "{{base_url}}/cart" }
+							"request": {
+								"method": "DELETE",
+								"url": "{{base_url}}/cart"
+							}
 						}
 					]
 				},
@@ -520,12 +1065,26 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/comments?commentable_type=post&commentable_id=1&per_page={{per_page}}",
-									"host": ["{{base_url}}"],
-									"path": ["comments"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"comments"
+									],
 									"query": [
-										{ "key": "commentable_type", "value": "post" },
-										{ "key": "commentable_id", "value": "1" },
-										{ "key": "per_page", "value": "{{per_page}}", "disabled": true }
+										{
+											"key": "commentable_type",
+											"value": "post"
+										},
+										{
+											"key": "commentable_id",
+											"value": "1"
+										},
+										{
+											"key": "per_page",
+											"value": "{{per_page}}",
+											"disabled": true
+										}
 									]
 								}
 							}
@@ -534,12 +1093,30 @@
 							"name": "Create Comment",
 							"request": {
 								"method": "POST",
-								"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_token}}", "type": "string" }] },
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{customer_token}}",
+											"type": "string"
+										}
+									]
+								},
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"commentable_type\": \"post\",\n    \"commentable_id\": 1,\n    \"body\": \"Great post!\",\n    \"parent_id\": null\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/comments"
 							}
@@ -548,7 +1125,16 @@
 							"name": "Delete Comment",
 							"request": {
 								"method": "DELETE",
-								"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_token}}", "type": "string" }] },
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{customer_token}}",
+											"type": "string"
+										}
+									]
+								},
 								"url": "{{base_url}}/comments/{{comment_id}}"
 							}
 						}
@@ -564,12 +1150,26 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/reviews?reviewable_type=product&reviewable_id=1&per_page={{per_page}}",
-									"host": ["{{base_url}}"],
-									"path": ["reviews"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"reviews"
+									],
 									"query": [
-{ "key": "reviewable_type", "value": "product" },
-									{ "key": "reviewable_id", "value": "1" },
-									{ "key": "per_page", "value": "{{per_page}}", "disabled": true }
+										{
+											"key": "reviewable_type",
+											"value": "product"
+										},
+										{
+											"key": "reviewable_id",
+											"value": "1"
+										},
+										{
+											"key": "per_page",
+											"value": "{{per_page}}",
+											"disabled": true
+										}
 									]
 								}
 							}
@@ -578,12 +1178,30 @@
 							"name": "Create Review",
 							"request": {
 								"method": "POST",
-								"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_token}}", "type": "string" }] },
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{customer_token}}",
+											"type": "string"
+										}
+									]
+								},
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"reviewable_type\": \"product\",\n    \"reviewable_id\": 1,\n    \"rating\": 5,\n    \"title\": \"Excellent!\",\n    \"body\": \"Really happy with this purchase.\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/reviews"
 							}
@@ -592,7 +1210,16 @@
 							"name": "Delete Review",
 							"request": {
 								"method": "DELETE",
-								"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{customer_token}}", "type": "string" }] },
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{customer_token}}",
+											"type": "string"
+										}
+									]
+								},
 								"url": "{{base_url}}/reviews/{{review_id}}"
 							}
 						}
@@ -621,21 +1248,36 @@
 									}
 								}
 							],
-							"request": { "method": "GET", "url": "{{base_url}}/vouchers?locale={{locale}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/vouchers?locale={{locale}}"
+							}
 						},
 						{
 							"name": "Get Voucher by Slug",
-							"request": { "method": "GET", "url": "{{base_url}}/vouchers/{{voucher_slug}}?locale={{locale}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/vouchers/{{voucher_slug}}?locale={{locale}}"
+							}
 						},
 						{
 							"name": "Purchase Voucher",
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"voucher_id\": {{voucher_id}},\n    \"customer_name\": \"John Doe\",\n    \"customer_email\": \"john@example.com\",\n    \"customer_phone\": \"+8801700000000\",\n    \"recipient_name\": \"Jane\",\n    \"message\": \"Happy birthday!\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/vouchers"
 							}
@@ -650,11 +1292,20 @@
 							"name": "Request OTP",
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"name\": \"Guest Visitor\",\n    \"email\": \"guest@example.com\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/chat/otp/request"
 							}
@@ -676,11 +1327,20 @@
 							],
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"name\": \"Guest Visitor\",\n    \"email\": \"guest@example.com\",\n    \"otp\": \"123456\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/chat/otp/verify"
 							}
@@ -689,13 +1349,31 @@
 							"name": "Get Messages",
 							"request": {
 								"method": "GET",
-								"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{chat_token}}", "type": "string" }] },
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{chat_token}}",
+											"type": "string"
+										}
+									]
+								},
 								"url": {
 									"raw": "{{base_url}}/chat/messages?since_id=",
-									"host": ["{{base_url}}"],
-									"path": ["chat", "messages"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"chat",
+										"messages"
+									],
 									"query": [
-										{ "key": "since_id", "value": "", "disabled": true }
+										{
+											"key": "since_id",
+											"value": "",
+											"disabled": true
+										}
 									]
 								}
 							}
@@ -704,12 +1382,30 @@
 							"name": "Send Message",
 							"request": {
 								"method": "POST",
-								"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{chat_token}}", "type": "string" }] },
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{chat_token}}",
+											"type": "string"
+										}
+									]
+								},
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"body\": \"Hi, I have a question about my order.\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/chat/messages"
 							}
@@ -736,11 +1432,20 @@
 							],
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n    \"customer_name\": \"John Doe\",\n    \"customer_email\": \"{{order_email}}\",\n    \"customer_phone\": \"+8801700000000\",\n    \"shipping_address\": \"123 Main Street, Dhaka\",\n    \"payment_method\": \"cod\",\n    \"notes\": \"Please call before delivery\",\n    \"items\": [\n        { \"product_id\": 1, \"quantity\": 2 }\n    ]\n}",
-									"options": { "raw": { "language": "json" } }
+									"raw": "{\n    \"customer_name\": \"John Doe\",\n    \"customer_email\": \"{{order_email}}\",\n    \"customer_phone\": \"+8801700000000\",\n    \"shipping_address\": \"123 Main Street, Dhaka\",\n    \"payment_method\": \"cod\",\n    \"shipping_method_id\": null,\n    \"coupon_code\": null,\n    \"notes\": \"Please call before delivery\",\n    \"items\": [\n        { \"product_id\": 1, \"quantity\": 2 }\n    ]\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/orders"
 							}
@@ -761,14 +1466,124 @@
 							}
 						}
 					]
+				},
+				{
+					"name": "Flash Deals",
+					"item": [
+						{
+							"name": "List Flash Deals",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json"
+									}
+								],
+								"url": "{{base_url}}/flash-deals?locale={{locale}}",
+								"description": "Live deals only. `meta.has_live_deals` and `meta.server_time`. 404 when the flash-deals feature is off.",
+								"auth": {
+									"type": "noauth"
+								}
+							},
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"type": "text/javascript",
+										"exec": [
+											"const d = pm.response.code === 200 && pm.response.json().data;",
+											"if (d && d.length) pm.collectionVariables.set('flash_deal_id', d[0].id);"
+										]
+									}
+								}
+							]
+						},
+						{
+							"name": "Get Flash Deal",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept",
+										"value": "application/json"
+									}
+								],
+								"url": "{{base_url}}/flash-deals/{{flash_deal_id}}?locale={{locale}}",
+								"description": "",
+								"auth": {
+									"type": "noauth"
+								}
+							}
+						}
+					]
 				}
 			]
 		},
 		{
 			"name": "Admin",
 			"description": "Requires a Sanctum bearer token from an **admin or staff** account — `{{admin_token}}`, inherited by every request in this folder (and its sub-folders). Put the `data.token` returned by `Auth > Login` into that variable.\n\n> **Staff get 403 on three of these groups.** The whole folder is behind `auth:sanctum` + `can:access-admin`, but `Users`, `Settings` and `Layout` sit one level deeper behind `can:access-admin-system`, which is the `admin` role alone — the same split as the Livewire panel. Log in as an `admin` account if you need those three.",
-			"auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{admin_token}}", "type": "string" }] },
+			"auth": {
+				"type": "bearer",
+				"bearer": [
+					{
+						"key": "token",
+						"value": "{{admin_token}}",
+						"type": "string"
+					}
+				]
+			},
 			"item": [
+				{
+					"name": "Admin Login",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": "{{base_url}}/auth/login",
+						"description": "Uses `admin_email` / `admin_password` from the environment and saves the token to `admin_token`.",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"{{admin_email}}\",\n    \"password\": \"{{admin_password}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    const data = pm.response.json().data;",
+									"    if (data.mfa_required) {",
+									"        // Two-factor account: answer with Auth > MFA Verify.",
+									"        pm.collectionVariables.set('mfa_token', data.mfa_token);",
+									"        pm.collectionVariables.set('mfa_target', 'admin_token');",
+									"    } else {",
+									"        pm.collectionVariables.set('admin_token', data.token);",
+									"    }",
+									"}"
+								]
+							}
+						}
+					]
+				},
 				{
 					"name": "Products",
 					"item": [
@@ -778,11 +1593,23 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/admin/products?per_page={{per_page}}&status=active",
-									"host": ["{{base_url}}"],
-									"path": ["admin", "products"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"admin",
+										"products"
+									],
 									"query": [
-										{ "key": "per_page", "value": "{{per_page}}" },
-										{ "key": "status", "value": "active", "disabled": true }
+										{
+											"key": "per_page",
+											"value": "{{per_page}}"
+										},
+										{
+											"key": "status",
+											"value": "active",
+											"disabled": true
+										}
 									]
 								}
 							}
@@ -805,11 +1632,20 @@
 							],
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
-									"raw": "{\n    \"name\": { \"en\": \"Blue Running Shoes\", \"bn\": \"নীল দৌড়ের জুতা\" },\n    \"product_category_id\": {{category_id}},\n    \"description\": { \"en\": \"Lightweight running shoes.\", \"bn\": \"\" },\n    \"status\": \"active\",\n    \"price\": 2499.00,\n    \"is_featured\": false,\n    \"sort_order\": 0,\n    \"seo_title\": \"Blue Running Shoes\",\n    \"seo_description\": { \"en\": \"Lightweight running shoes for everyday training.\", \"bn\": \"\" },\n    \"og_image\": \"\",\n    \"twitter_title\": \"Blue Running Shoes\",\n    \"no_index\": false,\n    \"faq\": [\n        { \"question\": { \"en\": \"What sizes?\", \"bn\": \"\" }, \"answer\": { \"en\": \"7 to 12.\", \"bn\": \"\" } }\n    ],\n    \"puck_data\": null\n}",
-									"options": { "raw": { "language": "json" } }
+									"raw": "{\n    \"name\": { \"en\": \"Blue Running Shoes\", \"bn\": \"নীল দৌড়ের জুতা\" },\n    \"category_ids\": [{{category_id}}],\n    \"product_type\": \"physical\",\n    \"sku\": null,\n    \"is_upcoming\": false,\n    \"description\": { \"en\": \"Lightweight running shoes.\", \"bn\": \"\" },\n    \"status\": \"active\",\n    \"price\": 2499.00,\n    \"is_featured\": false,\n    \"sort_order\": 0,\n    \"seo_title\": \"Blue Running Shoes\",\n    \"seo_description\": { \"en\": \"Lightweight running shoes for everyday training.\", \"bn\": \"\" },\n    \"og_image\": \"\",\n    \"twitter_title\": \"Blue Running Shoes\",\n    \"no_index\": false,\n    \"faq\": [\n        { \"question\": { \"en\": \"What sizes?\", \"bn\": \"\" }, \"answer\": { \"en\": \"7 to 12.\", \"bn\": \"\" } }\n    ],\n    \"puck_data\": null\n}",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/products",
 								"description": "Creates the product and its paired page; the page's SEO record is created with it.\n\n**SEO keys — all optional.** Send a key to set it, leave it out to keep what is stored, send `null` to clear it. A request with no SEO keys never touches the page's SEO.\n\n| Key | Value |\n|---|---|\n| `seo_title`, `seo_description` | meta title / description |\n| `og_title`, `og_description` | Open Graph (social share) copy |\n| `twitter_title`, `twitter_description` | Twitter / X card copy |\n| `og_image`, `twitter_image` | image URL or media path |\n| `no_index`, `no_follow` | boolean robots switches (`false` turns one off) |\n| `canonical_base`, `canonical_slug` | canonical URL parts |\n| `seo_page_id` | id of the page whose SEO this one uses (`null`: its own SEO, then the site-wide defaults) |\n\nThe six copy keys take a string (written for the current language) or an object per language, `{ \"en\": \"...\", \"bn\": \"...\" }`. Everything is stored in the page's own `seos` row; products, posts and categories keep it on their paired page."
@@ -819,11 +1655,20 @@
 							"name": "Update Product",
 							"request": {
 								"method": "PUT",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"status\": \"active\",\n    \"seo_title\": { \"en\": \"Updated SEO Title\", \"bn\": \"\" },\n    \"og_image\": \"/storage/media/shoes-og.jpg\",\n    \"no_follow\": false,\n    \"puck_data\": { \"root\": { \"props\": {} }, \"content\": [] }\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/products/{{product_id}}",
 								"description": "Partial update: send only what changes. SEO keys not in the body keep their stored value.\n\n**SEO keys — all optional.** Send a key to set it, leave it out to keep what is stored, send `null` to clear it. A request with no SEO keys never touches the page's SEO.\n\n| Key | Value |\n|---|---|\n| `seo_title`, `seo_description` | meta title / description |\n| `og_title`, `og_description` | Open Graph (social share) copy |\n| `twitter_title`, `twitter_description` | Twitter / X card copy |\n| `og_image`, `twitter_image` | image URL or media path |\n| `no_index`, `no_follow` | boolean robots switches (`false` turns one off) |\n| `canonical_base`, `canonical_slug` | canonical URL parts |\n| `seo_page_id` | id of the page whose SEO this one uses (`null`: its own SEO, then the site-wide defaults) |\n\nThe six copy keys take a string (written for the current language) or an object per language, `{ \"en\": \"...\", \"bn\": \"...\" }`. Everything is stored in the page's own `seos` row; products, posts and categories keep it on their paired page."
@@ -868,11 +1713,20 @@
 							],
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"name\": { \"en\": \"Footwear\", \"bn\": \"জুতা\" },\n    \"description\": { \"en\": \"\", \"bn\": \"\" },\n    \"icon\": \"shoe\",\n    \"sort_order\": 0,\n    \"seo_title\": \"Footwear — shoes for every day\",\n    \"seo_description\": { \"en\": \"Running, walking and everyday shoes.\", \"bn\": \"\" },\n    \"og_image\": \"/storage/media/footwear-og.jpg\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/product-categories",
 								"description": "Creates the category and its paired page; the page's SEO record is created with it.\n\n**SEO keys — all optional.** Send a key to set it, leave it out to keep what is stored, send `null` to clear it. A request with no SEO keys never touches the page's SEO.\n\n| Key | Value |\n|---|---|\n| `seo_title`, `seo_description` | meta title / description |\n| `og_title`, `og_description` | Open Graph (social share) copy |\n| `twitter_title`, `twitter_description` | Twitter / X card copy |\n| `og_image`, `twitter_image` | image URL or media path |\n| `no_index`, `no_follow` | boolean robots switches (`false` turns one off) |\n| `canonical_base`, `canonical_slug` | canonical URL parts |\n| `seo_page_id` | id of the page whose SEO this one uses (`null`: its own SEO, then the site-wide defaults) |\n\nThe six copy keys take a string (written for the current language) or an object per language, `{ \"en\": \"...\", \"bn\": \"...\" }`. Everything is stored in the page's own `seos` row; products, posts and categories keep it on their paired page."
@@ -882,11 +1736,20 @@
 							"name": "Update Product Category",
 							"request": {
 								"method": "PUT",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"name\": { \"en\": \"Footwear & Shoes\", \"bn\": \"\" },\n    \"seo_title\": { \"en\": \"Footwear & Shoes\", \"bn\": \"\" },\n    \"no_index\": false\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/product-categories/{{category_id}}",
 								"description": "Partial update: send only what changes. SEO keys not in the body keep their stored value.\n\n**SEO keys — all optional.** Send a key to set it, leave it out to keep what is stored, send `null` to clear it. A request with no SEO keys never touches the page's SEO.\n\n| Key | Value |\n|---|---|\n| `seo_title`, `seo_description` | meta title / description |\n| `og_title`, `og_description` | Open Graph (social share) copy |\n| `twitter_title`, `twitter_description` | Twitter / X card copy |\n| `og_image`, `twitter_image` | image URL or media path |\n| `no_index`, `no_follow` | boolean robots switches (`false` turns one off) |\n| `canonical_base`, `canonical_slug` | canonical URL parts |\n| `seo_page_id` | id of the page whose SEO this one uses (`null`: its own SEO, then the site-wide defaults) |\n\nThe six copy keys take a string (written for the current language) or an object per language, `{ \"en\": \"...\", \"bn\": \"...\" }`. Everything is stored in the page's own `seos` row; products, posts and categories keep it on their paired page."
@@ -911,11 +1774,23 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/admin/posts?per_page={{per_page}}&status=active",
-									"host": ["{{base_url}}"],
-									"path": ["admin", "posts"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"admin",
+										"posts"
+									],
 									"query": [
-										{ "key": "per_page", "value": "{{per_page}}" },
-										{ "key": "status", "value": "active", "disabled": true }
+										{
+											"key": "per_page",
+											"value": "{{per_page}}"
+										},
+										{
+											"key": "status",
+											"value": "active",
+											"disabled": true
+										}
 									]
 								}
 							}
@@ -938,11 +1813,20 @@
 							],
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"title\": { \"en\": \"My First Blog Post\", \"bn\": \"\" },\n    \"content\": { \"en\": \"<p>Post body...</p>\", \"bn\": \"\" },\n    \"status\": \"active\",\n    \"tag_ids\": [],\n    \"seo_title\": \"My First Blog Post\",\n    \"seo_description\": { \"en\": \"An introduction post.\", \"bn\": \"\" },\n    \"og_image\": \"/storage/media/post-og.jpg\",\n    \"no_index\": false\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/posts",
 								"description": "Creates the post and its paired page; the page's SEO record is created with it.\n\n**SEO keys — all optional.** Send a key to set it, leave it out to keep what is stored, send `null` to clear it. A request with no SEO keys never touches the page's SEO.\n\n| Key | Value |\n|---|---|\n| `seo_title`, `seo_description` | meta title / description |\n| `og_title`, `og_description` | Open Graph (social share) copy |\n| `twitter_title`, `twitter_description` | Twitter / X card copy |\n| `og_image`, `twitter_image` | image URL or media path |\n| `no_index`, `no_follow` | boolean robots switches (`false` turns one off) |\n| `canonical_base`, `canonical_slug` | canonical URL parts |\n| `seo_page_id` | id of the page whose SEO this one uses (`null`: its own SEO, then the site-wide defaults) |\n\nThe six copy keys take a string (written for the current language) or an object per language, `{ \"en\": \"...\", \"bn\": \"...\" }`. Everything is stored in the page's own `seos` row; products, posts and categories keep it on their paired page."
@@ -960,11 +1844,20 @@
 							"name": "Update Post",
 							"request": {
 								"method": "PUT",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"title\": { \"en\": \"My First Blog Post (Updated)\" },\n    \"content\": { \"en\": \"<p>Post body...</p>\", \"bn\": \"\" },\n    \"seo_title\": { \"en\": \"My First Blog Post\", \"bn\": \"\" },\n    \"seo_description\": \"An introduction post.\",\n    \"og_title\": \"My First Blog Post\",\n    \"no_follow\": true,\n    \"puck_data\": { \"root\": { \"props\": {} }, \"content\": [] }\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/posts/{{post_id}}",
 								"description": "Partial update: send only what changes. SEO keys not in the body keep their stored value.\n\n**SEO keys — all optional.** Send a key to set it, leave it out to keep what is stored, send `null` to clear it. A request with no SEO keys never touches the page's SEO.\n\n| Key | Value |\n|---|---|\n| `seo_title`, `seo_description` | meta title / description |\n| `og_title`, `og_description` | Open Graph (social share) copy |\n| `twitter_title`, `twitter_description` | Twitter / X card copy |\n| `og_image`, `twitter_image` | image URL or media path |\n| `no_index`, `no_follow` | boolean robots switches (`false` turns one off) |\n| `canonical_base`, `canonical_slug` | canonical URL parts |\n| `seo_page_id` | id of the page whose SEO this one uses (`null`: its own SEO, then the site-wide defaults) |\n\nThe six copy keys take a string (written for the current language) or an object per language, `{ \"en\": \"...\", \"bn\": \"...\" }`. Everything is stored in the page's own `seos` row; products, posts and categories keep it on their paired page."
@@ -985,7 +1878,10 @@
 					"item": [
 						{
 							"name": "List Pages",
-							"request": { "method": "GET", "url": "{{base_url}}/admin/pages" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/admin/pages"
+							}
 						},
 						{
 							"name": "Create Page",
@@ -1004,11 +1900,20 @@
 							],
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"title\": { \"en\": \"About Us\", \"bn\": \"আমাদের সম্পর্কে\" },\n    \"status\": \"inactive\",\n    \"template\": \"puck\",\n    \"seo_title\": { \"en\": \"About Us\", \"bn\": \"আমাদের সম্পর্কে\" },\n    \"seo_description\": \"Learn more about our company.\",\n    \"og_image\": \"/storage/media/about-og.jpg\",\n    \"no_index\": false\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/pages",
 								"description": "Creates a page (`status`: `active` or `inactive`). Every page gets its own SEO record the moment it exists — blank unless you send SEO keys here.\n\n**SEO keys — all optional.** Send a key to set it, leave it out to keep what is stored, send `null` to clear it. A request with no SEO keys never touches the page's SEO.\n\n| Key | Value |\n|---|---|\n| `seo_title`, `seo_description` | meta title / description |\n| `og_title`, `og_description` | Open Graph (social share) copy |\n| `twitter_title`, `twitter_description` | Twitter / X card copy |\n| `og_image`, `twitter_image` | image URL or media path |\n| `no_index`, `no_follow` | boolean robots switches (`false` turns one off) |\n| `canonical_base`, `canonical_slug` | canonical URL parts |\n| `seo_page_id` | id of the page whose SEO this one uses (`null`: its own SEO, then the site-wide defaults) |\n\nThe six copy keys take a string (written for the current language) or an object per language, `{ \"en\": \"...\", \"bn\": \"...\" }`. Everything is stored in the page's own `seos` row; products, posts and categories keep it on their paired page."
@@ -1026,11 +1931,20 @@
 							"name": "Update Page",
 							"request": {
 								"method": "PUT",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"status\": \"active\",\n    \"seo_title\": { \"en\": \"About Us | Codeware\", \"bn\": \"আমাদের সম্পর্কে | কোডওয়্যার\" },\n    \"seo_description\": \"Learn more about our company.\",\n    \"og_title\": \"About Us\",\n    \"og_description\": \"Learn more about our company.\",\n    \"twitter_title\": null,\n    \"no_index\": false,\n    \"no_follow\": false,\n    \"canonical_slug\": \"about-us\",\n    \"puck_data\": { \"root\": { \"props\": {} }, \"content\": [] }\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/pages/{{page_id}}",
 								"description": "Partial update: only the keys you send change. Here `twitter_title` is sent as `null`, which clears it; keys left out (for example `og_image`) keep their value.\n\n**SEO keys — all optional.** Send a key to set it, leave it out to keep what is stored, send `null` to clear it. A request with no SEO keys never touches the page's SEO.\n\n| Key | Value |\n|---|---|\n| `seo_title`, `seo_description` | meta title / description |\n| `og_title`, `og_description` | Open Graph (social share) copy |\n| `twitter_title`, `twitter_description` | Twitter / X card copy |\n| `og_image`, `twitter_image` | image URL or media path |\n| `no_index`, `no_follow` | boolean robots switches (`false` turns one off) |\n| `canonical_base`, `canonical_slug` | canonical URL parts |\n| `seo_page_id` | id of the page whose SEO this one uses (`null`: its own SEO, then the site-wide defaults) |\n\nThe six copy keys take a string (written for the current language) or an object per language, `{ \"en\": \"...\", \"bn\": \"...\" }`. Everything is stored in the page's own `seos` row; products, posts and categories keep it on their paired page."
@@ -1079,11 +1993,23 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/admin/media?per_page={{per_page}}&type=image",
-									"host": ["{{base_url}}"],
-									"path": ["admin", "media"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"admin",
+										"media"
+									],
 									"query": [
-										{ "key": "per_page", "value": "{{per_page}}" },
-										{ "key": "type", "value": "image", "disabled": true }
+										{
+											"key": "per_page",
+											"value": "{{per_page}}"
+										},
+										{
+											"key": "type",
+											"value": "image",
+											"disabled": true
+										}
 									]
 								}
 							}
@@ -1108,8 +2034,16 @@
 								"body": {
 									"mode": "formdata",
 									"formdata": [
-										{ "key": "file", "type": "file", "src": [] },
-										{ "key": "alt_text", "type": "text", "value": "" }
+										{
+											"key": "file",
+											"type": "file",
+											"src": []
+										},
+										{
+											"key": "alt_text",
+											"type": "text",
+											"value": ""
+										}
 									]
 								},
 								"url": "{{base_url}}/admin/media"
@@ -1117,7 +2051,10 @@
 						},
 						{
 							"name": "Delete Media",
-							"request": { "method": "DELETE", "url": "{{base_url}}/admin/media/{{media_id}}" }
+							"request": {
+								"method": "DELETE",
+								"url": "{{base_url}}/admin/media/{{media_id}}"
+							}
 						}
 					]
 				},
@@ -1131,10 +2068,19 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/admin/settings?group=general",
-									"host": ["{{base_url}}"],
-									"path": ["admin", "settings"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"admin",
+										"settings"
+									],
 									"query": [
-										{ "key": "group", "value": "general", "disabled": true }
+										{
+											"key": "group",
+											"value": "general",
+											"disabled": true
+										}
 									]
 								}
 							}
@@ -1143,11 +2089,20 @@
 							"name": "Update Settings",
 							"request": {
 								"method": "PUT",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"settings\": {\n        \"site_name\": \"Codeware\",\n        \"contact_email\": \"hello@example.com\"\n    }\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/settings"
 							}
@@ -1161,11 +2116,20 @@
 							"name": "Update Layout",
 							"request": {
 								"method": "PUT",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"type\": \"header\",\n    \"content\": \"<nav>...</nav>\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/layout"
 							}
@@ -1181,35 +2145,62 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/admin/contacts?per_page={{per_page}}&status=unread",
-									"host": ["{{base_url}}"],
-									"path": ["admin", "contacts"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"admin",
+										"contacts"
+									],
 									"query": [
-										{ "key": "per_page", "value": "{{per_page}}" },
-										{ "key": "status", "value": "unread", "disabled": true }
+										{
+											"key": "per_page",
+											"value": "{{per_page}}"
+										},
+										{
+											"key": "status",
+											"value": "unread",
+											"disabled": true
+										}
 									]
 								}
 							}
 						},
 						{
 							"name": "Get Contact by ID",
-							"request": { "method": "GET", "url": "{{base_url}}/admin/contacts/{{contact_id}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/admin/contacts/{{contact_id}}"
+							}
 						},
 						{
 							"name": "Update Contact Status",
 							"request": {
 								"method": "PUT",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"status\": \"read\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/contacts/{{contact_id}}"
 							}
 						},
 						{
 							"name": "Delete Contact",
-							"request": { "method": "DELETE", "url": "{{base_url}}/admin/contacts/{{contact_id}}" }
+							"request": {
+								"method": "DELETE",
+								"url": "{{base_url}}/admin/contacts/{{contact_id}}"
+							}
 						}
 					]
 				},
@@ -1222,23 +2213,45 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/admin/subscribers?per_page={{per_page}}&status=subscribed&search=",
-									"host": ["{{base_url}}"],
-									"path": ["admin", "subscribers"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"admin",
+										"subscribers"
+									],
 									"query": [
-										{ "key": "per_page", "value": "{{per_page}}" },
-										{ "key": "status", "value": "subscribed", "disabled": true },
-										{ "key": "search", "value": "", "disabled": true }
+										{
+											"key": "per_page",
+											"value": "{{per_page}}"
+										},
+										{
+											"key": "status",
+											"value": "subscribed",
+											"disabled": true
+										},
+										{
+											"key": "search",
+											"value": "",
+											"disabled": true
+										}
 									]
 								}
 							}
 						},
 						{
 							"name": "Get Subscriber by ID",
-							"request": { "method": "GET", "url": "{{base_url}}/admin/subscribers/{{subscriber_id}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/admin/subscribers/{{subscriber_id}}"
+							}
 						},
 						{
 							"name": "Delete Subscriber",
-							"request": { "method": "DELETE", "url": "{{base_url}}/admin/subscribers/{{subscriber_id}}" }
+							"request": {
+								"method": "DELETE",
+								"url": "{{base_url}}/admin/subscribers/{{subscriber_id}}"
+							}
 						}
 					]
 				},
@@ -1252,19 +2265,38 @@
 								"method": "GET",
 								"url": {
 									"raw": "{{base_url}}/admin/users?per_page={{per_page}}&search=&role=",
-									"host": ["{{base_url}}"],
-									"path": ["admin", "users"],
+									"host": [
+										"{{base_url}}"
+									],
+									"path": [
+										"admin",
+										"users"
+									],
 									"query": [
-										{ "key": "per_page", "value": "{{per_page}}" },
-										{ "key": "search", "value": "", "disabled": true },
-										{ "key": "role", "value": "staff", "disabled": true }
+										{
+											"key": "per_page",
+											"value": "{{per_page}}"
+										},
+										{
+											"key": "search",
+											"value": "",
+											"disabled": true
+										},
+										{
+											"key": "role",
+											"value": "staff",
+											"disabled": true
+										}
 									]
 								}
 							}
 						},
 						{
 							"name": "Get User by ID",
-							"request": { "method": "GET", "url": "{{base_url}}/admin/users/{{user_id}}" }
+							"request": {
+								"method": "GET",
+								"url": "{{base_url}}/admin/users/{{user_id}}"
+							}
 						},
 						{
 							"name": "Create User",
@@ -1283,11 +2315,20 @@
 							],
 							"request": {
 								"method": "POST",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"name\": \"New Staffer\",\n    \"email\": \"staffer@example.com\",\n    \"password\": \"password\",\n    \"password_confirmation\": \"password\",\n    \"roles\": [\"staff\"]\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/users"
 							}
@@ -1296,11 +2337,20 @@
 							"name": "Update User",
 							"request": {
 								"method": "PUT",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"name\": \"Renamed Staffer\",\n    \"email\": \"staffer@example.com\",\n    \"roles\": [\"staff\"]\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/users/{{user_id}}"
 							}
@@ -1309,18 +2359,30 @@
 							"name": "Change User Password",
 							"request": {
 								"method": "PUT",
-								"header": [{ "key": "Content-Type", "value": "application/json" }],
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json"
+									}
+								],
 								"body": {
 									"mode": "raw",
 									"raw": "{\n    \"password\": \"brand-new-password\",\n    \"password_confirmation\": \"brand-new-password\"\n}",
-									"options": { "raw": { "language": "json" } }
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
 								},
 								"url": "{{base_url}}/admin/users/{{user_id}}/password"
 							}
 						},
 						{
 							"name": "Delete User",
-							"request": { "method": "DELETE", "url": "{{base_url}}/admin/users/{{user_id}}" }
+							"request": {
+								"method": "DELETE",
+								"url": "{{base_url}}/admin/users/{{user_id}}"
+							}
 						}
 					]
 				}

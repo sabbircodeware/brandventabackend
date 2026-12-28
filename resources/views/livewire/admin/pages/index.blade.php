@@ -172,7 +172,9 @@
 
                             {{-- Title + slug (slug below, click to copy) --}}
                             <td class="px-4 py-2">
-                                <div class="flex items-center gap-2 font-medium text-zinc-900 text-sm leading-snug"
+                                {{-- Red = the active theme has no such page, so the address is a 404. --}}
+                                @php $is404 = $page->type === 'page' && ! \App\Support\Themes::hasPage((string) $page->slug); @endphp
+                                <div class="flex items-center gap-2 font-medium {{ $is404 ? 'text-red-600' : 'text-zinc-900' }} text-sm leading-snug"
                                     @if ($page->getTranslation('title', 'bn', false))
                                         title="{{ $page->getTranslation('title', 'en', false) }} — {{ $page->getTranslation('title', 'bn', false) }}"
                                     @endif>
@@ -185,7 +187,7 @@
                                     @endif
                                 </div>
                                 <div class="mt-0.5">
-                                    <x-copy-text :text="$page->slug" class="font-mono text-[11px] text-zinc-500 block">
+                                    <x-copy-text :text="$page->slug" class="font-mono text-[11px] {{ $is404 ? 'text-red-600' : 'text-zinc-500' }} block">
                                         <x-truncate :text="$page->slug" />
                                     </x-copy-text>
                                 </div>
@@ -208,9 +210,6 @@
                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium border {{ $typeColors[$page->type] ?? $typeColors['page'] }}">
                                     {{ \App\Livewire\Admin\Pages\Index::TYPES[$page->type] ?? $page->type }}
                                 </span>
-                                @if ($page->type === 'page' && ! \App\Support\Themes::hasPage((string) $page->slug))
-                                    <span class="mt-1 block text-[11px] text-red-600" title="The active theme has no such page, so this address shows a 404.">Not in active theme (404)</span>
-                                @endif
                             </td>
 
                             {{-- Status --}}
